@@ -4,6 +4,7 @@ import {requireControlRoomPermission} from "../../../lib/controlRoom";
 import {financeWritesEnabled,TUKO_PROJECT_ID} from "../../../lib/financeBackoffice";
 import {createAdminClient} from "../../../lib/supabase/admin";
 import {revalidatePath} from "next/cache";
+import {editFinanceAccount,correctFinanceTransaction} from "../../../lib/financeCorrections";
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function createThirdCultureMemberAccount(fd:FormData){
  const actor=await requireControlRoomPermission("finance");
@@ -111,3 +112,6 @@ export async function confirmProjectBillPaid(fd:FormData){
  revalidatePath("/finance-office/bills");revalidatePath("/finance-office");
  redirect("/finance-office/bills?confirmed=1");
 }
+
+export async function editCentralMemberAccount(fd:FormData){const actor=await requireControlRoomPermission("finance");requirePosting();await editFinanceAccount(createAdminClient(),actor.id,safeRead(fd,"project_id"),fd);revalidatePath("/finance-office","layout");revalidatePath("/finance");}
+export async function correctCentralTransaction(fd:FormData){const actor=await requireControlRoomPermission("finance");requirePosting();await correctFinanceTransaction(createAdminClient(),actor.id,safeRead(fd,"project_id"),fd);revalidatePath("/finance-office","layout");revalidatePath("/finance");}

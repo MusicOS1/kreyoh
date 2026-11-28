@@ -4,7 +4,8 @@ import AppShell from "../../../../components/AppShell";
 import {creatorDisplayName} from "../../../../lib/profileIdentity";
 import {getWorkspace} from "../../../../lib/workspace";
 import {canEditProjectFinance,canViewProjectFinanceReport} from "../../../../lib/financeAccess";
-import {recordMembershipPaymentLegacy} from "../../actions";
+import {recordMembershipPaymentLegacy,editProjectMemberAccount} from "../../actions";
+import FinanceAccountEditForm from "../../../../components/FinanceAccountEditForm";
 
 const MONTHLY_FEE=2000;
 
@@ -104,6 +105,7 @@ export default async function MembershipMemberPage({
         <strong>{periodLabel(selectedMonth)}</strong>
       </form>
 
+      {canEdit&&<section className="panel"><FinanceAccountEditForm action={editProjectMemberAccount} account={account} projectId={project.id}/></section>}
       <section className="member-finance-kpis">
         <article><span>Monthly Due</span><strong>KES 2,000</strong></article>
         <article><span>Paid This Month</span><strong>KES {paidThisMonth.toLocaleString("en-KE")}</strong></article>
