@@ -4,6 +4,7 @@ import {revalidatePath} from "next/cache";
 import {requireControlRoomPermission} from "../../../../lib/controlRoom";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {financeWritesEnabled,FINANCE_BOOKS} from "../../../../lib/financeBackoffice";
+import {issuePaymentInvoice} from "../../../../lib/paymentInvoiceCreation";
 import {isPurposeAllowedForPaymentMode} from "../../../../lib/paystackPaymentPolicy";
 
 const read=(f:FormData,key:string)=>String(f.get(key)||"").trim();
@@ -67,31 +68,4 @@ export async function postFinanceBookEntry(formData:FormData){
  revalidatePath("/finance-office");revalidatePath("/finance-office/books/"+slug);
  if(slug==="fackts_music_platform")revalidatePath("/finance-office/platform");
 }
-export async function createCentralServiceInvoice(formData:FormData){
- const actor=await requireControlRoomPermission("finance");
- requireWriteActivation();
- const projectId=read(formData,"project_id"),purpose=read(formData,"purpose");
- const description=read(formData,"description"),email=read(formData,"payer_email").toLowerCase();
- const amount=Number(read(formData,"amount_kes"));
- const mode=process.env.PAYSTACK_MODE==="live"?"live":"test";
- if(!uuid.test(projectId)||!purposeNames.includes(purpose)||!isPurposeAllowedForPaymentMode(purpose,mode))
-  throw new Error("Only approved recording and production service payments may use this flow.");
- if(description.length<3||description.length>240||!Number.isSafeInteger(amount)||amount<3||amount>150000)
-  throw new Error("Give the service, description and a KES 3–150,000 integer amount.");
- if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254))
-  throw new Error("Enter a valid payer email.");
- const admin=createAdminClient();
- const {data:project,error:projectError}=await admin.from("projects").select("id,status")
-  .eq("id",projectId).maybeSingle();
- if(projectError||!project||project.status!=="active")throw new Error("The project is not active.");
- const {data:invoice,error}=await admin.from("project_payment_invoices")
-  .insert({project_id:projectId,purpose,description,amount_kes:amount,payer_email:email||null,
-    created_by:actor.id}).select("public_token").single();
- if(error||!invoice)throw new Error("Could not save the invoice. No payment link has been issued.");
- const {error:auditError}=await admin.from("platform_events").insert({
-  user_id:actor.id,project_id:projectId,event_name:"central_service_invoice_created",
-  category:"finance",metadata:{purpose,amount_kes:amount}});
- if(auditError)console.error("central-service-invoice-audit-failure",auditError.code);
- revalidatePath("/finance-office/projects/"+projectId);
- redirect("/finance-office/projects/"+projectId+"?created="+invoice.public_token);
-}
+export async function createCentralServiceInvoice(fd:FormData){const actor=await requireControlRoomPermission("finance");requireWriteActivation();const projectId=read(fd,"project_id");const token=await issuePaymentInvoice(createAdminClient(),actor.id,projectId,fd);revalidatePath("/finance-office/payments");if(projectId)revalidatePath("/finance-office/projects/"+projectId);redirect("/finance-office/payments?created="+token);}

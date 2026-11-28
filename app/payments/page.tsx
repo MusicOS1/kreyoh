@@ -2,7 +2,9 @@ import Link from "next/link";
 import AppShell from "../../components/AppShell";
 import {getWorkspace} from "../../lib/workspace";
 import {canEditProjectFinance,canViewProjectFinanceReport} from "../../lib/financeAccess";
-import {isPurposeAllowedForPaymentMode} from "../../lib/paystackPaymentPolicy";
+import {paymentChoices,isolatedFinancePreview} from "../../lib/paystackPaymentPolicy";
+import PaymentInvoiceForm from "../../components/PaymentInvoiceForm";
+import {financeAccountOptions} from "../../lib/financeAccountOptions";
 import {createPaymentInvoice} from "./actions";
 import PaymentLinkCopy from "./PaymentLinkCopy";
 import styles from "./payments.module.css";
@@ -55,14 +57,7 @@ export default async function ProjectPayments({searchParams}:{searchParams:Promi
     <section className={styles.panel} aria-label="How project payment links work"><h2>Who issues payment links?</h2><p>Project finance administrators, including authorised Project Leads, create links for approved one-time recording and production services. The amount is fixed on the server, not chosen by the payer.</p><p>A Paystack redirect does not prove payment. Only server-verified receipts count as collected funds. Settlement goes to the registered merchant account; this is not an artist payout service.</p><div className={styles.shortcuts}><Link href="/finance">Open project finance</Link><Link href="/billboard/submit">Release & fan support</Link></div></section>
     <section className={styles.panel}><h2>Create a payment request</h2>
       <p>Only approved project finance roles create links. Enter the agreed service and amount. This is a one-time payment request, not a subscription or artist-donation link.</p>
-      <form action={createPaymentInvoice} className={styles.form}>
-        <label>Payment type<select name="purpose" required>{choices.filter(([id])=>isPurposeAllowedForPaymentMode(id,mode)).map(([id,title])=><option value={id} key={id}>{title}</option>)}</select></label>
-        <label>Description<input name="description" required minLength={3} maxLength={240} placeholder="Studio recording · 2 hours"/></label>
-        <label>Amount in KES<input name="amount_kes" required type="number" min={3} max={150000} step={1} placeholder="1500"/></label>
-        <label>Payer email (optional)<input name="payer_email" type="email" placeholder="Leave blank for a shareable payment link"/></label>
-        <label>Recording session (optional)<select name="session_id"><option value="">No session linked</option>{sessions.map((s:any)=><option key={s.id} value={s.id}>{new Date(s.starts_at).toLocaleString("en-KE")} · {s.location||"Studio"}</option>)}</select></label>
-        <button className={styles.primary} type="submit">Create payment link</button>
-      </form>
+      <PaymentInvoiceForm action={createPaymentInvoice} choices={paymentChoices(mode)} projects={[]} projectId={project.id} accounts={await financeAccountOptions(admin,project.id)} enabled={process.env.VERCEL_ENV!=="preview"||isolatedFinancePreview()} sessions={sessions.map((s:any)=>({id:s.id,name:new Date(s.starts_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+" · "+(s.location||"Studio")}))}/>
     </section>
     <section className={styles.panel}><h2>Project payment requests</h2>
       <div className={styles.invoiceList}>{invoices.length?invoices.map((row:any)=><div key={row.id} className={styles.invoiceRow}>

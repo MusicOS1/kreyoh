@@ -4,7 +4,9 @@ import {createAdminClient} from "../../../../../../lib/supabase/admin";
 import {requireControlRoomPermission} from "../../../../../../lib/controlRoom";
 import {readAllRows} from "../../../../../../lib/recordReads";
 import {TUKO_PROJECT_ID,summariseProjects,financeWritesEnabled} from "../../../../../../lib/financeBackoffice";
-import {isPurposeAllowedForPaymentMode} from "../../../../../../lib/paystackPaymentPolicy";
+import {paymentChoices} from "../../../../../../lib/paystackPaymentPolicy";
+import PaymentInvoiceForm from "../../../../../../components/PaymentInvoiceForm";
+import {financeAccountOptions} from "../../../../../../lib/financeAccountOptions";
 import PaymentLinkCopy from "../../../../../payments/PaymentLinkCopy";
 import {createCentralServiceInvoice} from "../../actions";
 import styles from "../../finance.module.css";
@@ -56,16 +58,7 @@ export default async function ProjectFinanceDetail({params,searchParams}:{
    <section className={styles.section}><div className={styles.sectionHead}><div><h2>Create a payment link</h2><p>One-time services only. Only a finance leader with platform Finance permission can issue links across projects.</p></div></div>
     {!canWrite&&<div className={styles.callout}>Preview only: payment-link creation is disabled. Existing checkout and financial records are not modified.</div>}
     {newInvoice&&<div className={styles.callout}><strong>New payment request created.</strong> Share the fixed-amount link securely. <PaymentLinkCopy token={newInvoice.public_token}/></div>}
-    <form action={createCentralServiceInvoice} className={styles.form}>
-     <input type="hidden" name="project_id" value={projectId}/>
-     <label>Service<select name="purpose" required disabled={!canWrite}>
-      {["recording_session","production_service"].filter(x=>isPurposeAllowedForPaymentMode(x,mode)).map(x=><option key={x} value={x}>{x==="recording_session"?"Recording session":"Production service"}</option>)}
-     </select></label>
-     <label>Amount KES<input name="amount_kes" type="number" min={3} max={150000} step={1} required disabled={!canWrite}/></label>
-     <label className={styles.wide}>Description<input name="description" required minLength={3} maxLength={240} disabled={!canWrite} placeholder="Example: 2-hour recording session"/></label>
-     <label className={styles.wide}>Payer email (optional)<input name="payer_email" type="email" disabled={!canWrite}/></label>
-     <button disabled={!canWrite||project.status!=="active"}>Create one-time payment link</button>
-    </form>
+    <PaymentInvoiceForm action={createCentralServiceInvoice} choices={paymentChoices(mode)} projects={[]} projectId={projectId} accounts={await financeAccountOptions(admin,projectId)} enabled={canWrite&&project.status==="active"}/>
    </section>
    <section className={styles.section}><div className={styles.sectionHead}><div><h2>Payment requests</h2><p>Open invoices can be shared. Paid invoices are recorded already and cannot be charged again.</p></div></div>
     {!invoices.length?<div className={styles.empty}>No project invoices have been issued.</div>:

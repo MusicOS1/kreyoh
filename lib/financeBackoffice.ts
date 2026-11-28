@@ -15,7 +15,7 @@ type Membership=AmountRow&{status?:string|null};
 type Expense=AmountRow&{payment_status?:string|null};
 export function isMemberRevenue(value:string|null|undefined){
  const source=String(value||"").toLowerCase();
- return ["membership","member fee","member fees","contribution","member contribution"].some(x=>source.includes(x));
+ return /\b(?:membership|member[ _-]*(?:fee|contribution|dues)|monthly[ _-]*(?:fee|dues))\b/i.test(source)||/^contributions?$/.test(source.trim());
 }
 const money=(value:number|string|null)=>{
  const n=Number(value);
@@ -42,5 +42,5 @@ export function recordedBookTotals(entries:{book_id:string;entry_type:string;amo
  return totals;
 }
 export function financeWritesEnabled(){
- return process.env.FINANCE_BACKOFFICE_WRITES_ENABLED==="true"&&process.env.VERCEL_ENV==="production";
+ return (process.env.FINANCE_BACKOFFICE_WRITES_ENABLED==="true"&&process.env.VERCEL_ENV==="production")||(process.env.VERCEL_ENV==="preview"&&process.env.PAYSTACK_MODE!=="live"&&(process.env.NEXT_PUBLIC_SUPABASE_URL||"").replace(/\/$/,"")==="https://ainbrrwunprlntofvmob.supabase.co");
 }
