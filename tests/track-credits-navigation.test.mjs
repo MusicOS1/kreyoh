@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("credits editor lives in selected split proposal and direct credits link targets it",()=>{
- assert.match(read("app/splits/page.tsx"),/<TrackCreditsEditor/);
+ assert.match(read("app/splits/page.tsx"),/<TrackRightsPanel/);
+ assert.match(read("components/TrackRightsPanel.tsx"),/<TrackCreditsEditor/);
  assert.match(read("components/SplitPanel.tsx"),/href="#credits"/);
  assert.match(read("components/TrackCreditsEditor.tsx"),/id="credits"/);
  assert.match(read("app/track-records/[trackId]/page.tsx"),/\/splits\?track=\$\{trackId\}#credits/);
@@ -11,7 +12,7 @@ test("credits editor lives in selected split proposal and direct credits link ta
 test("saving credits uses background interaction rather than navigation",()=>{
  const source=read("components/TrackCreditsEditor.tsx");
  assert.match(source,/event\.preventDefault\(\)/);
- assert.match(source,/\("trackCredit",data\)/);
+ assert.match(source,/\(source==="member"\?"trackCredit":"externalTrackCredit",data\)/);
  assert.match(read("app/api/interactions/[action]/route.ts"),/trackCredit: saveTrackCredit/);
 });
 test("credit mutations require project scope and do not overwrite allocations",()=>{

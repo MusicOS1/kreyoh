@@ -19,7 +19,7 @@ export default async function ProductionPage(){
  const {admin,user,project,membership,roles}=await getWorkspace();
  if(!project||!membership)return <AppShell><div className="content empty-state"><h1>Project access required</h1><p>Accept an invitation or select an authorised project.</p><Link href="/projects">My projects</Link></div></AppShell>;
  const results=await Promise.all([
-  admin.from('tracks').select('*,track_contributors(id,user_id,contribution_role,approved,profiles!track_contributors_user_id_fkey(full_name,stage_name,nickname)),track_rights_checks(check_key,status,evidence_note)').eq('project_id',project.id).order('created_at'),
+  admin.from('tracks').select('*,track_contributors(id,user_id,contribution_role,approved,profiles!track_contributors_user_id_fkey(full_name,stage_name,nickname)),external_track_credits(id,credited_name,contribution_role,approved),track_rights_checks(check_key,status,evidence_note)').eq('project_id',project.id).order('created_at'),
   admin.from('project_members').select('user_id,profiles(full_name,stage_name,nickname),member_roles(roles(name))').eq('project_id',project.id).eq('status','active'),
   admin.from('project_assets').select('id,entity_id,uploaded_by,file_name,mime_type,asset_kind,version_note,review_status,review_revision,review_assignee,created_at,byte_size,bucket_id,storage_etag').eq('project_id',project.id).eq('entity_type','track').or(`visibility.in.(project,public),uploaded_by.eq.${user.id}`).order('created_at',{ascending:false}),
   admin.from('project_tasks').select('id,track_id,title,status,due_date,assignee_id').eq('project_id',project.id).neq('status','done').order('due_date'),

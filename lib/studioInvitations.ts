@@ -2,7 +2,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {readAllRows} from "./recordReads";
 type Option={id:string;name:string};
 export async function studioArtistOptions(admin:SupabaseClient,members:Option[]):Promise<Option[]>{
- const result=await readAllRows(()=>admin.from("profiles").select("id,public_name,stage_name").contains("creator_types",["Artist"]).order("id"));
+ const result=await readAllRows(()=>admin.from("profiles").select("id,public_name,stage_name").contains("creator_types",["Artist"]).eq("account_status","active").order("id"));
  if(result.error)throw new Error("Registered artists could not be loaded. Please retry.");
  const options=new Map(members.map(m=>[m.id,m]));
  for(const row of result.data||[]){
@@ -17,7 +17,7 @@ export async function validateStudioInvitees(admin:SupabaseClient,projectId:stri
  if(!ids.length)return members;
  const [m,a]=await Promise.all([
   admin.from("project_members").select("user_id").eq("project_id",projectId).eq("status","active").in("user_id",ids),
-  admin.from("profiles").select("id,public_name,stage_name").contains("creator_types",["Artist"]).in("id",ids)
+  admin.from("profiles").select("id,public_name,stage_name").contains("creator_types",["Artist"]).eq("account_status","active").in("id",ids)
  ]);
  if(m.error||a.error)throw new Error("Participants could not be verified.");
  for(const row of m.data||[])members.add(row.user_id);

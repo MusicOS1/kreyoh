@@ -1,4 +1,3 @@
-import SplitPanel from "../../components/SplitPanel";
 import "./splitsResponsive.css";
 import Link from "next/link";
 import AppShell from "../../components/AppShell";
