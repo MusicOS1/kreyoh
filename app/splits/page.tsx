@@ -1,8 +1,9 @@
-import SplitPanel from "../../components/SplitPanel";
 import "./splitsResponsive.css";
 import Link from "next/link";
 import AppShell from "../../components/AppShell";
-import SplitPlanEditor, { SplitAction } from "../../components/SplitPlanEditor";
+import TrackRightsPanel from "../../components/TrackRightsPanel";
+import {studioArtistOptions} from "../../lib/studioInvitations";
+import {creditManageRoles} from "../../lib/trackCreditRoles";
 import { creatorDisplayName } from "../../lib/profileIdentity";
 import { getWorkspace, hasAnyRole } from "../../lib/workspace";
 import { projectLink } from "../../lib/navigation";
@@ -19,7 +20,7 @@ export default async function SplitsPage({ searchParams }: { searchParams: Promi
   const [tracksR, membersR, splitsR, plansR] = await Promise.all([
     admin.from("tracks").select("id,working_title,track_code").eq("project_id",project.id).order("working_title"),
     admin.from("project_members").select("user_id,profiles(full_name,stage_name,nickname)").eq("project_id",project.id).eq("status","active"),
-    admin.from("track_splits").select("id,track_id,contributor_id,contribution_role,percentage,status,confirmed_at,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)").eq("project_id",project.id).order("created_at"),
+    admin.from("track_splits").select("id,track_id,contributor_id,external_credit_id,contribution_role,percentage,status,confirmed_at,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)").eq("project_id",project.id).order("created_at"),
     admin.from("track_split_plans").select("track_id,version,status").eq("project_id",project.id),
   ]);
   const error = tracksR.error || membersR.error || splitsR.error || plansR.error;
@@ -30,7 +31,12 @@ export default async function SplitsPage({ searchParams }: { searchParams: Promi
   const tracks = tracksR.data || [], splits = splitsR.data || [], plans = plansR.data || [];
   const selected = params.track ? tracks.find((track:any)=>track.id===params.track) : null;
   const canManage = hasAnyRole(roles,["Super Admin","Admin","Project Lead","Project Admin"]);
+  const canEditCredits=hasAnyRole(roles,creditManageRoles);
+  const creditsR=selected?await admin.from("track_contributors").select("id,user_id,contribution_role,approved,profiles(full_name,stage_name,nickname)").eq("track_id",selected.id).order("id"):{data:[],error:null};
   const members = (membersR.data || []).map((member:any)=>({id:member.user_id,name:creatorDisplayName(first(member.profiles))}));
+  const externalR=selected?await admin.from("external_track_credits").select(canEditCredits?"id,profile_id,credited_name,contribution_role,approved,contact,evidence_reference":"id,profile_id,credited_name,contribution_role,approved").eq("track_id",selected.id).order("credited_name"):{data:[],error:null};
+  let directory=members;
+  if(selected&&canEditCredits){try{directory=await studioArtistOptions(admin,members);}catch{ /* Existing project members remain usable. */ }}
   const filtered = tracks.filter((track:any)=>`${track.working_title} ${track.track_code}`.toLowerCase().includes((params.q || "").toLowerCase()));
   return <AppShell><div className="content splits-page fm-splits-v2">
     <div className="heading"><div><span className="eyebrow">{project.name}</span><h1>Credits & Splits</h1><p>Credits record who did the work. Splits record the agreed percentages.</p></div><Link href="/splits?view=mine">My pending approvals →</Link></div>
@@ -42,7 +48,7 @@ export default async function SplitsPage({ searchParams }: { searchParams: Promi
       const rows=splits.filter((row:any)=>row.track_id===selected.id);
       const plan=plans.find((p:any)=>p.track_id===selected.id);
       const version=plan?.version || 0, status=plan?.status || "draft";
-      return <SplitPanel projectId={project.id} track={{id:selected.id,working_title:selected.working_title}} userId={user.id} canManage={canManage} members={members} initial={{rows,version,status}}/>;
+      return creditsR.error||externalR.error?<section id="credits" className="panel"><p role="alert">Credits could not be loaded. Refresh before editing; existing credits and allocations have not been changed.</p></section>:<TrackRightsPanel key={selected.id} projectId={project.id} track={{id:selected.id,working_title:selected.working_title}} userId={user.id} canManage={canManage} canEditCredits={canEditCredits} members={members} directory={directory} initial={{rows,version,status}} initialCredits={creditsR.data||[]} initialExternal={(externalR.data||[]) as any[]}/>;
     })()}
   </div></AppShell>;
 }

@@ -4,6 +4,8 @@ import {creatorDisplayName} from "../../lib/profileIdentity";
 import {revalidatePath} from "next/cache";
 import {getWorkspace,hasAnyRole} from "../../lib/workspace";
 import {notifyUser} from "../../lib/projectNotifications";
+import {editFinanceAccount,correctFinanceTransaction} from "../../lib/financeCorrections";
+import {isMemberRevenue} from "../../lib/financeBackoffice";
 
 const read=(fd:FormData,key:string)=>String(fd.get(key)||"").trim();
 const ADMIN_ROLES=["Super Admin","Admin","Project Lead","Project Admin"];
@@ -297,6 +299,7 @@ export async function recordSimpleTransaction(_state:{message?:string},fd:FormDa
   if(track){const {data,error}=await admin.from('tracks').select('id').eq('id',track).eq('project_id',project.id).maybeSingle();if(error||!data)throw new Error('Choose a track from this project.');}
   let memberName='';
   if(member){const {data,error}=await admin.from('project_members').select('user_id,profiles(full_name,stage_name,nickname)').eq('user_id',member).eq('project_id',project.id).eq('status','active').maybeSingle();if(error||!data)throw new Error('Choose an active project member.');memberName=creatorDisplayName(Array.isArray(data.profiles)?data.profiles[0]:data.profiles);}
+  if(kind==='income'&&isMemberRevenue(category))throw new Error('Use Record membership payment to assign the receipt to a member and month.');
   // Reuse existing ledgers and their write validation. Optional attribution is a note, not an ownership claim.
   const entry=new FormData();entry.set('amount',String(amount));entry.set('currency','KES');entry.set('track_id',track);entry.set('payment_status','paid');entry.set('notes',`${description}\nCategory: ${category}${member?`\nRelated member: ${memberName}`:''}`);
   if(kind==='income'){entry.set('revenue_source',description);entry.set('received_date',date);await addRevenueRecord(entry);}else{entry.set('category',category);entry.set('expense_date',date);await addProjectExpense(entry);}
@@ -325,3 +328,6 @@ export async function recordMembershipPaymentWithFeedback(
 export async function recordMembershipPaymentLegacy(fd:FormData):Promise<void>{
  await recordMembershipPayment(fd);
 }
+
+export async function editProjectMemberAccount(fd:FormData){const {admin,user,project,roles}=await getWorkspace();if(!project)throw new Error("Project access required.");requireFinanceAdmin(roles);await editFinanceAccount(admin,user.id,project.id,fd);revalidatePath("/finance","layout");revalidatePath("/finance-office","layout");}
+export async function correctProjectTransaction(fd:FormData){const {admin,user,project,roles}=await getWorkspace();if(!project)throw new Error("Project access required.");requireFinanceAdmin(roles);await correctFinanceTransaction(admin,user.id,project.id,fd);revalidatePath("/finance","layout");revalidatePath("/finance-office","layout");}

@@ -77,14 +77,14 @@ export default function SessionParticipantsDropdown({options,label="Participants
    </button>
    {open&&<div id={menuId} className="session-participants-panel">
     <div className="session-participants-search-wrap">
-     <input ref={search} aria-label="Search project participants" type="search" value={query}
+     <input ref={search} aria-label="Search registered artists and participants" type="search" value={query}
       onChange={event=>setQuery(event.target.value)}
-      placeholder="Search project members..." autoComplete="off"/>
+      placeholder="Search registered artists..." autoComplete="off"/>
     </div>
     <div className="session-participants-options" role="listbox"
-     aria-label="Project participants" aria-multiselectable="true">
+     aria-label="Registered artists and participants" aria-multiselectable="true">
      {visible.length===0?<p className="session-participants-no-results">
-      {options.length===0?"No project members to select.":"No matching project members."}
+      {options.length===0?"No registered artists or project members to select.":"No matching artists or participants."}
      </p>:visible.map(member=><button type="button" role="option" key={member.id}
       className={"session-participants-option"+(selectedSet.has(member.id)?" is-selected":"")}
       aria-selected={selectedSet.has(member.id)} onClick={()=>toggle(member.id)}>

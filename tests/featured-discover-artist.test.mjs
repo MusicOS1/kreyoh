@@ -41,6 +41,7 @@ test("featured artist preference affects both public and signed-in Discover whil
  assert.match(publicPage,/featuredArtistId=\{featuredArtist\.status/);
  assert.match(listening,/artist\.id===featuredArtistId/);
  assert.match(listening,/StreamArtistHero artist=\{spotlightArtist\}/);
- for(const action of ["onPlay={id=>playSong(id)}","onFollow={id=>void change","onOpen={openArtist}"])
+ assert.match(listening,/function playById\(id:string\)\{playSong\(id,releases,/);
+ for(const action of ["onPlay={playById}","onFollow={id=>void change","onOpen={openArtist}"])
   assert.ok(listening.includes(action));
 });

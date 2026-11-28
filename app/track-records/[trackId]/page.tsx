@@ -44,7 +44,7 @@ export default async function TrackPassportPage({params}:{params:Promise<{trackI
   ]=await Promise.all([
     admin.from("tracks").select("*,beats(title,beat_code,producer_name)").eq("id",trackId).eq("project_id",project.id).maybeSingle(),
     admin.from("track_contributors").select("id,user_id,contribution_role,approved,profiles(full_name,stage_name,nickname)").eq("track_id",trackId),
-    admin.from("track_splits").select("id,contributor_id,contribution_role,percentage,status,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)").eq("track_id",trackId),
+    admin.from("track_splits").select("id,contributor_id,external_credit_id,contribution_role,percentage,status,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)").eq("track_id",trackId),
     admin.from("project_assets").select("id,file_name,mime_type,asset_kind,version_note,created_at,profiles!project_assets_uploaded_by_fkey(full_name,stage_name,nickname)").eq("project_id",project.id).eq("entity_type","track").eq("entity_id",trackId).or(`visibility.in.(project,public),uploaded_by.eq.${user.id}`).order("created_at",{ascending:false}),
     admin.from("project_expenses").select("id,amount,currency,category,vendor,payment_status,expense_date,notes").eq("project_id",project.id).eq("track_id",trackId).order("expense_date",{ascending:false}),
     admin.from("studio_sessions").select("id,starts_at,status,location,notes,outcomes").eq("project_id",project.id).eq("track_id",trackId).order("starts_at",{ascending:false}),
@@ -60,7 +60,8 @@ export default async function TrackPassportPage({params}:{params:Promise<{trackI
   if (splitsR.error) console.error("Split loading failed", splitsR.error.code);
   const track=trackR.data;if(!track)notFound();
 
-  const readinessResult=await admin.rpc("production_readiness",{p_track:track.id});
+  const [readinessResult,externalR]=await Promise.all([admin.rpc("production_readiness",{p_track:track.id}),admin.from("external_track_credits").select("id,credited_name,contribution_role,approved").eq("track_id",track.id)]);
+  const external=externalR.data||[];
   const contributors=contributorsR.data||[],splits=splitsR.data||[],assets=assetsR.data||[],expenses=expensesR.data||[],
     sessions=sessionsR.data||[],issues=issuesR.data||[],rights=rightsR.data||[],releases=releasesR.data||[],
     events=eventsR.data||[],opportunities=opportunitiesR.data||[],revenue=revenueR.data||[],members=membersR.data||[];
@@ -116,14 +117,15 @@ export default async function TrackPassportPage({params}:{params:Promise<{trackI
 
     <section className="passport-grid">
       <article className="panel">
-        <span className="eyebrow">PEOPLE</span><h2>Who did what</h2>
+        <span className="eyebrow">PEOPLE</span><h2>Who did what</h2><Link href={`/splits?track=${trackId}#credits`}>Add or edit credits →</Link>
+        {externalR.error?<p role="alert">External credits could not be loaded.</p>:external.length>0&&<div><h3>External and guest credits</h3>{external.map(c=><p key={c.id}>{c.credited_name} · {c.contribution_role} · {c.approved?"Verified":"Pending verification"}</p>)}</div>}
         {Object.entries(grouped).map(([label,rows]:any)=><div key={label}><h3>{label}</h3>{!rows.length&&<p>None recorded.</p>}<div className="passport-list">{rows.map((row:any)=><div className="passport-row" key={row.id}><span><strong>{creatorDisplayName(first(row.profiles))}</strong><small>{String(row.contribution_role).replaceAll("_"," ")}</small></span><span>{row.approved?"✓ FACKTS Verified":"Recorded"}</span>{canManage&&!row.approved&&<form action={approveTrackCredit}><input type="hidden" name="track_id" value={track.id}/><input type="hidden" name="credit_id" value={row.id}/><button>Verify credit</button></form>}</div>)}</div></div>)}
       </article>
 
       <article className="panel">
         <span className="eyebrow">SPLITS</span><h2>Agreed ownership</h2>
         <div className={`rights-total ${allSplitsConfirmed?"complete":""}`}><strong>{splitTotal}%</strong><span>{allSplitsConfirmed?"100% confirmed":"Not fully confirmed"}</span></div>
-        <div className="passport-list">{splits.map((row:any)=><div className="passport-row" key={row.id}><span><strong>{creatorDisplayName(first(row.profiles))}</strong><small>{row.contribution_role}</small></span><b>{row.percentage}% · {String(row.status).replaceAll("_"," ")}</b></div>)}</div>
+        <div className="passport-list">{splits.map((row:any)=><div className="passport-row" key={row.id}><span><strong>{row.external_credit_id?external.find(c=>c.id===row.external_credit_id)?.credited_name||"External contributor":creatorDisplayName(first(row.profiles))}</strong><small>{row.contribution_role}</small></span><b>{row.percentage}% · {String(row.status).replaceAll("_"," ")}</b></div>)}</div>
         <Link className="secondary-button-inline" href={`/splits?track=${trackId}`}>Open Splits & Credits →</Link>
       </article>
 

@@ -25,7 +25,7 @@ export default async function PaymentRequests({searchParams}:{
    data.projects.find((p:any)=>p.id===r.project_id)?.name||"Unidentified project";
  return <main className={styles.root}>
    <header className={styles.head}><div><span className={styles.eyebrow}>FINANCE OFFICE / PAYMENTS</span>
-    <h1>Create a payment request</h1>
+    <h1>Payment request drafts</h1><Link className={styles.button} href="/finance-office/payments">Create a payable link →</Link>
     <p>One simple form for platform charges, artist fees, services, fan support, sponsorship and future approved charges. Every request has a purpose and a receiving account.</p></div>
     <Link className={styles.buttonSecondary} href="/finance-office/payments">Existing service payments</Link></header>
    <div className={styles.note} role="status">
