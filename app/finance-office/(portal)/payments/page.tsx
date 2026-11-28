@@ -2,6 +2,7 @@ import Link from "next/link";
 import PaymentLinkCopy from "../../../payments/PaymentLinkCopy";
 import {loadFinanceOfficeData,fmtKES,formatDate} from "../../../../lib/financeOfficeData";
 import styles from "../../financeUi.module.css";
+import {paymentPurposeLabel} from "../../../../lib/paymentPurposeCatalog";
 import {createCentralServiceInvoice} from "../../../admin/(control)/finance/actions";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {financeWritesEnabled} from "../../../../lib/financeBackoffice";
@@ -37,7 +38,7 @@ export default async function CentralPayments({searchParams}:{
     <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>Service</th><th>Project</th><th>Amount</th><th>Status</th><th>Date</th><th>Link / action</th></tr></thead>
     <tbody>{invoices.map((i:any)=><tr key={i.id}>
-     <td><strong>{i.description}</strong><small>{String(i.purpose||"Service").replaceAll("_"," ")}</small></td>
+     <td><strong>{i.description}</strong><small>{paymentPurposeLabel(i.purpose||"Service",i.project_id)}</small></td>
      <td>{data.projects.find((p:any)=>p.id===i.project_id)?.name||(i.project_id?"Project unavailable":"FACKTS Music business")}</td>
      <td>{fmtKES(Number(i.amount_kes||0))}</td>
      <td><span className={i.status==="paid"?styles.status+" "+styles.statusGood:styles.status}>{i.status}</span></td>

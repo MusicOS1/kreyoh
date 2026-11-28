@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {paymentPurposeLabel} from "../../lib/paymentPurposeCatalog";
 import AppShell from "../../components/AppShell";
 import {getWorkspace} from "../../lib/workspace";
 import {canEditProjectFinance,canViewProjectFinanceReport} from "../../lib/financeAccess";
@@ -61,7 +62,7 @@ export default async function ProjectPayments({searchParams}:{searchParams:Promi
     </section>
     <section className={styles.panel}><h2>Project payment requests</h2>
       <div className={styles.invoiceList}>{invoices.length?invoices.map((row:any)=><div key={row.id} className={styles.invoiceRow}>
-        <div><strong>{row.description}</strong><small>{row.purpose.replaceAll("_"," ")} · {row.status} · {new Date(row.created_at).toLocaleDateString("en-KE")}</small></div>
+        <div><strong>{row.description}</strong><small>{paymentPurposeLabel(row.purpose,project.id)} · {row.status} · {new Date(row.created_at).toLocaleDateString("en-KE")}</small></div>
         <div><strong>KES {Number(row.amount_kes).toLocaleString("en-KE")}</strong>{row.status==="open"?<PaymentLinkCopy token={row.public_token}/>:<small>{row.status==="paid"?"Verified paid · no further payment required":"No active checkout link"}</small>}</div>
       </div>):<p>No invoices yet. Create your first above.</p>}</div>
     </section>

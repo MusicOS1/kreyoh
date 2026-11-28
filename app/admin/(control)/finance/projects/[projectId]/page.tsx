@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {paymentPurposeLabel} from "../../../../../../lib/paymentPurposeCatalog";
 import {notFound} from "next/navigation";
 import {createAdminClient} from "../../../../../../lib/supabase/admin";
 import {requireControlRoomPermission} from "../../../../../../lib/controlRoom";
@@ -63,7 +64,7 @@ export default async function ProjectFinanceDetail({params,searchParams}:{
    <section className={styles.section}><div className={styles.sectionHead}><div><h2>Payment requests</h2><p>Open invoices can be shared. Paid invoices are recorded already and cannot be charged again.</p></div></div>
     {!invoices.length?<div className={styles.empty}>No project invoices have been issued.</div>:
      <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Payment</th><th>Amount</th><th>Status</th><th>Link</th></tr></thead><tbody>{invoices.slice(0,40).map((r:any)=><tr key={r.id}>
-      <td><strong>{r.description}</strong><small>{r.purpose.replaceAll("_"," ")} · {new Date(r.created_at).toLocaleDateString("en-KE")}</small></td><td>{fmt(Number(r.amount_kes))}</td><td>{r.status}</td>
+      <td><strong>{r.description}</strong><small>{paymentPurposeLabel(r.purpose,projectId)} · {new Date(r.created_at).toLocaleDateString("en-KE")}</small></td><td>{fmt(Number(r.amount_kes))}</td><td>{r.status}</td>
       <td>{r.status==="open"?<PaymentLinkCopy token={r.public_token}/>:<small>Checkout closed</small>}</td>
      </tr>)}</tbody></table></div>}
    </section>
