@@ -116,7 +116,7 @@ export default async function TrackPassportPage({params}:{params:Promise<{trackI
 
     <section className="passport-grid">
       <article className="panel">
-        <span className="eyebrow">PEOPLE</span><h2>Who did what</h2>
+        <span className="eyebrow">PEOPLE</span><h2>Who did what</h2><Link href={`/splits?track=${trackId}#credits`}>Add or edit credits →</Link>
         {Object.entries(grouped).map(([label,rows]:any)=><div key={label}><h3>{label}</h3>{!rows.length&&<p>None recorded.</p>}<div className="passport-list">{rows.map((row:any)=><div className="passport-row" key={row.id}><span><strong>{creatorDisplayName(first(row.profiles))}</strong><small>{String(row.contribution_role).replaceAll("_"," ")}</small></span><span>{row.approved?"✓ FACKTS Verified":"Recorded"}</span>{canManage&&!row.approved&&<form action={approveTrackCredit}><input type="hidden" name="track_id" value={track.id}/><input type="hidden" name="credit_id" value={row.id}/><button>Verify credit</button></form>}</div>)}</div></div>)}
       </article>
 

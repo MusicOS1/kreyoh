@@ -1,4 +1,4 @@
-import {updateSplitPlan} from '../../../splits/actions';
+import {updateSplitPlan,saveTrackCredit} from '../../../splits/actions';
 import {commentOnTrack,deleteTrackNote} from '../../../tracks/actions';
 import {getWorkspace} from '../../../../lib/workspace';
 import {uuidPattern} from '../../../../lib/community';
@@ -36,6 +36,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
       releaseManage: form => manageRelease({ message: '' }, form),
       bulkApprove: form => bulkApprovePending({ message: '', ok: false }, form),
       helper: form => askMusicHelper({}, form),
+      trackCredit: saveTrackCredit,
       split: async form => {
         const result=await updateSplitPlan({},form);if(!result.success)return result;
         const {admin,activeProjects}=await getWorkspace();const projectId=String(form.get('project_id')||''),trackId=String(form.get('track_id')||'');

@@ -2,7 +2,8 @@ import SplitPanel from "../../components/SplitPanel";
 import "./splitsResponsive.css";
 import Link from "next/link";
 import AppShell from "../../components/AppShell";
-import SplitPlanEditor, { SplitAction } from "../../components/SplitPlanEditor";
+import TrackCreditsEditor from "../../components/TrackCreditsEditor";
+import {creditManageRoles} from "../../lib/trackCreditRoles";
 import { creatorDisplayName } from "../../lib/profileIdentity";
 import { getWorkspace, hasAnyRole } from "../../lib/workspace";
 import { projectLink } from "../../lib/navigation";
@@ -30,6 +31,8 @@ export default async function SplitsPage({ searchParams }: { searchParams: Promi
   const tracks = tracksR.data || [], splits = splitsR.data || [], plans = plansR.data || [];
   const selected = params.track ? tracks.find((track:any)=>track.id===params.track) : null;
   const canManage = hasAnyRole(roles,["Super Admin","Admin","Project Lead","Project Admin"]);
+  const canEditCredits=hasAnyRole(roles,creditManageRoles);
+  const creditsR=selected?await admin.from("track_contributors").select("id,user_id,contribution_role,approved,profiles(full_name,stage_name,nickname)").eq("track_id",selected.id).order("id"):{data:[],error:null};
   const members = (membersR.data || []).map((member:any)=>({id:member.user_id,name:creatorDisplayName(first(member.profiles))}));
   const filtered = tracks.filter((track:any)=>`${track.working_title} ${track.track_code}`.toLowerCase().includes((params.q || "").toLowerCase()));
   return <AppShell><div className="content splits-page fm-splits-v2">
@@ -42,7 +45,7 @@ export default async function SplitsPage({ searchParams }: { searchParams: Promi
       const rows=splits.filter((row:any)=>row.track_id===selected.id);
       const plan=plans.find((p:any)=>p.track_id===selected.id);
       const version=plan?.version || 0, status=plan?.status || "draft";
-      return <SplitPanel projectId={project.id} track={{id:selected.id,working_title:selected.working_title}} userId={user.id} canManage={canManage} members={members} initial={{rows,version,status}}/>;
+      return <><SplitPanel key={selected.id} projectId={project.id} track={{id:selected.id,working_title:selected.working_title}} userId={user.id} canManage={canManage} members={members} initial={{rows,version,status}}/>{creditsR.error?<section id="credits" className="panel"><p role="alert">Credits could not be loaded. Refresh before editing; existing credits have not been changed.</p></section>:<TrackCreditsEditor key={`credits-${selected.id}`} projectId={project.id} trackId={selected.id} canManage={canEditCredits} members={members} initial={creditsR.data||[]}/>}</>;
     })()}
   </div></AppShell>;
 }
