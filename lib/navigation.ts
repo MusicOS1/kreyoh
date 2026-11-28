@@ -10,6 +10,7 @@ export function projectLink(projectId: string, next: string) {
   return `/project-entry?project_id=${encodeURIComponent(projectId)}&next=${encodeURIComponent(safeNext(next))}`;
 }
 export function notificationLink(item: {type?: string; entity_type?: string; entity_id?: string; project_id?: string; action_url?: string}) {
+  if(item.entity_type==="session_guest")return "/notifications";
   let next = safeNext(item.action_url, "");
   if (item.entity_type === "public_release") next = `/billboard/${encodeURIComponent(item.entity_id || "")}`;
   else if (item.entity_type === "release") next = `/releases/${encodeURIComponent(item.entity_id || "")}`;

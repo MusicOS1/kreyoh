@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import {redirect} from "next/navigation";
+import {validateStudioInvitees,parseStudioTime,notifyStudioInvitees} from "../../lib/studioInvitations";
 import {requireSessionParticipation} from "../../lib/sessionAccess";
 import {requireStudioScope} from "../../lib/studioScope";
 import { getWorkspace, hasAnyRole } from "../../lib/workspace";
@@ -12,11 +14,15 @@ export async function createSession(fd: FormData) {
   if (!project || !hasAnyRole(roles, manageRoles)) throw new Error("Your role cannot create sessions.");
   const participants = Array.from(new Set(fd.getAll("participants").map(String).filter(Boolean)));
   await requireStudioScope(admin,project.id,null,read(fd,"track_id")||null,
-    [...participants,read(fd,"producer_id"),read(fd,"engineer_id"),read(fd,"ar_id")]);
+    [read(fd,"producer_id"),read(fd,"engineer_id"),read(fd,"ar_id")]);
+  const members=await validateStudioInvitees(admin,project.id,participants);
+  const start=parseStudioTime(read(fd,"starts_at")),end=read(fd,"ends_at")?parseStudioTime(read(fd,"ends_at")):null;
+  if(!start||(read(fd,"ends_at")&&!end))throw new Error("Enter a valid session date and time.");
+  if(end&&Date.parse(end)<=Date.parse(start))throw new Error("End time must be after start time.");
   const isBacklog = read(fd, "is_backlog") === "true";
   const { data, error } = await admin.from("studio_sessions").insert({
     project_id: project.id, track_id: read(fd, "track_id") || null,
-    starts_at: read(fd, "starts_at"), ends_at: read(fd, "ends_at") || null,
+    starts_at: start, ends_at: end,
     location: read(fd, "location") || null, producer_id: read(fd, "producer_id") || null,
     engineer_id: read(fd, "engineer_id") || null, ar_id: read(fd, "ar_id") || (roles.includes("A&R") ? user.id : null),
     notes: read(fd, "notes") || null, outcomes: read(fd, "outcomes") || null,
@@ -24,10 +30,20 @@ export async function createSession(fd: FormData) {
     is_backlog: isBacklog, status: isBacklog ? "complete" : "scheduled", created_by: user.id,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  if (participants.length) await admin.from("session_participants").insert(participants.map((id) => ({ session_id: data.id, user_id: id })));
-  if (!isBacklog && participants.length) await admin.from("notifications").insert(Array.from(new Set([...participants,read(fd,"engineer_id"),read(fd,"producer_id"),read(fd,"ar_id")].filter(Boolean))).filter((id) => id !== user.id).map((id) => ({ user_id: id, project_id: project.id, type: "session_scheduled", title: "Studio session scheduled", entity_type: "session", entity_id: data.id })));
-  await admin.from("activity_log").insert({ project_id: project.id, user_id: user.id, action: isBacklog ? "recorded a past studio session" : "scheduled a studio session", entity_type: "session", entity_id: data.id });
-  revalidatePath("/studio-sessions"); revalidatePath("/workspace");
+  const failures:string[]=[];
+  if(participants.length){
+    const {error:participantError}=await admin.from("session_participants").insert(participants.map(user_id=>({session_id:data.id,user_id})));
+    if(participantError)failures.push("Participants could not be saved; invitations were not sent.");
+  }
+  if(!isBacklog&&!failures.length){
+    const assigned=[read(fd,"engineer_id"),read(fd,"producer_id"),read(fd,"ar_id")].filter(Boolean);
+    assigned.forEach(id=>members.add(id));
+    try{await notifyStudioInvitees(admin,{ids:[...participants,...assigned],members,actorId:user.id,projectId:project.id,sessionId:data.id,start,end,location:read(fd,"location")||null});}catch{failures.push("Invitations could not be sent.");}
+  }
+  const {error:historyError}=await admin.from("activity_log").insert({project_id:project.id,user_id:user.id,action:isBacklog?"recorded a past studio session":"scheduled a studio session",entity_type:"session",entity_id:data.id});
+  if(historyError)failures.push("Session history could not be recorded.");
+  revalidatePath("/studio-sessions"); revalidatePath("/workspace");revalidatePath("/notifications");
+  redirect("/studio-sessions?created="+encodeURIComponent(data.id)+(failures.length?"&warning="+encodeURIComponent(failures.join(" ")):"")+"#session-"+encodeURIComponent(data.id));
 }
 
 export async function updateSession(fd: FormData) {
