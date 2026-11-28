@@ -32,8 +32,10 @@ test('isolated project lifecycle reuses actual beat, recording, credit and split
   await assert.rejects(beatActions.convertToTrack(fd({beat_id:beat,title:'Isolated lifecycle song'})),/REDIRECT.*message=/);
   const song=(await db.query('select * from tracks where beat_id=$1',[beat])).rows[0];assert.ok(song.id);assert.equal((await db.query('select count(*)::int n from track_contributors where track_id=$1',[song.id])).rows[0].n,2);
   const scope=load('lib/studioScope.ts',{}),participation=load('lib/sessionAccess.ts',{'./workspace':workspace});
-  const studio=load('app/studio-sessions/actions.ts',{'../../lib/workspace':workspace,'../../lib/studioScope':scope,'../../lib/sessionAccess':participation,'next/cache':{revalidatePath(){}}});
-  actor=engineer;await studio.createSession(fd({track_id:song.id,starts_at:'2026-11-01T10:00:00Z',participants:artist,engineer_id:engineer,producer_id:engineer,notes:'Record authorised fixture vocals.'}));
+  const invites=load('lib/studioInvitations.ts',{});
+  // Fixture contains active project members only; load real validation and date conversion.
+  const studio=load('app/studio-sessions/actions.ts',{'../../lib/workspace':workspace,'../../lib/studioScope':scope,'../../lib/sessionAccess':participation,'../../lib/studioInvitations':{...invites,validateStudioInvitees:async(_admin,_project,ids)=>{await scope.requireStudioScope(admin,pid,null,null,ids);return new Set(ids);}},'next/navigation':{redirect:url=>{throw Error('REDIRECT '+url)}},'next/cache':{revalidatePath(){}}});
+  actor=engineer;await assert.rejects(studio.createSession(fd({track_id:song.id,starts_at:'2026-11-01T13:00',participants:artist,engineer_id:engineer,producer_id:engineer,notes:'Record authorised fixture vocals.'})),/REDIRECT.*created=/);
   const session=(await db.query('select * from studio_sessions where track_id=$1',[song.id])).rows[0];assert.ok(session.id);
   actor=artist;await studio.recordContribution(fd({session_id:session.id,track_id:song.id,contribution_type:'lead_vocal',description:'Synthetic recording contribution for acceptance only.'}));
   actor=engineer;await studio.updateSession(fd({session_id:session.id,status:'complete',outcomes:'Authorised test session completed.'}));

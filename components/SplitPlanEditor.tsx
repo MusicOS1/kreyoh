@@ -15,9 +15,10 @@ function ContextFields({ projectId, trackId, version }: Context) {
 function Feedback({ state }: { state: SplitActionState }) {
   return <>{state.error && <p role="alert" className="form-error-alert">{state.error}</p>}{state.success && <p role="status" className="form-success-alert">{state.success}</p>}</>;
 }
-export function SplitAction({ context, operation, splitId, label, disabled = false }: { context: Context; operation: "send" | "confirm" | "request_change"; splitId?: string; label: string; disabled?: boolean }) {
+export function SplitAction({ context, operation, splitId, label, disabled = false }: { context: Context; operation: "send" | "confirm" | "request_change" | "confirm_external"; splitId?: string; label: string; disabled?: boolean }) {
   const [state, action, pending] = useSplitAction();
   return <form action={action} className="split-response-form"><ContextFields {...context}/><input type="hidden" name="operation" value={operation}/><input type="hidden" name="split_id" value={splitId || ""}/>
+    {operation === "confirm_external" && <label>Independent consent reference<textarea name="reason" required minLength={10} maxLength={2000} placeholder="Reference to signed or independently accepted current split agreement"/></label>}
     {operation === "request_change" && <label>What needs to change?<textarea name="reason" required maxLength={2000} placeholder="Explain the percentage or role that needs correcting."/></label>}
     <button disabled={disabled || pending}>{pending ? "Saving…" : label}</button><Feedback state={state}/>
   </form>;
@@ -28,7 +29,7 @@ export default function SplitPlanEditor({ context, members, initialRows, status 
   const total = rows.reduce((sum, row) => sum + Math.round(Number(row.percentage || 0) * 100), 0) / 100;
   const dirty = JSON.stringify(rows) !== JSON.stringify(initialRows);
   const update = (index: number, key: keyof Row, value: string) => setRows(current => current.map((row, i) => i === index ? { ...row, [key]: value } : row));
-  return <><form action={action} className="split-editor"><ContextFields {...context}/><input type="hidden" name="operation" value="save"/><input type="hidden" name="rows" value={JSON.stringify(rows)}/>
+  return <><form action={action} className="split-editor"><ContextFields {...context}/><input type="hidden" name="operation" value="save"/><input type="hidden" name="rows" value={JSON.stringify(rows.map(row=>row.contributor_id.startsWith("external:")?{...row,contributor_id:null,external_credit_id:row.contributor_id.slice(9)}:row))}/>
     <p>Edit the complete proposal below. Saving a revision resets all approvals. Send it again once the total is 100%.</p>
     <div className="split-editor-rows">{rows.map((row, index) => <div className="split-editor-row" key={index}>
       <label>Contributor<select required value={row.contributor_id} onChange={e => update(index, "contributor_id", e.target.value)} disabled={pending}><option value="">Choose contributor</option>{!members.some(m => m.id === row.contributor_id) && row.contributor_id && <option value={row.contributor_id}>Inactive contributor — replace or remove</option>}{members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>

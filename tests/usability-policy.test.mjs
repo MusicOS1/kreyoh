@@ -37,7 +37,7 @@ test('session lists reconcile four historical records without granting unassigne
 });
 test('ordinary session participants cannot forge a management follow-up assignment',async()=>{
  let scoped=false;
- const api=load('app/studio-sessions/actions.ts',{'next/cache':{revalidatePath(){}},'../../lib/sessionAccess':{requireSessionParticipation(){scoped=true;}},'../../lib/studioScope':{requireStudioScope(){scoped=true;}},'../../lib/workspace':{getWorkspace:async()=>({admin:{},user:{id:'artist'},project:{id:'project'},membership:{id:'member'},roles:['Artist']}),hasAnyRole:(roles,allowed)=>roles.some(r=>allowed.includes(r))}});
+ const api=load('app/studio-sessions/actions.ts',{'next/cache':{revalidatePath(){}},'next/navigation':{redirect(){}},'../../lib/studioInvitations':{},'../../lib/sessionAccess':{requireSessionParticipation(){scoped=true;}},'../../lib/studioScope':{requireStudioScope(){scoped=true;}},'../../lib/workspace':{getWorkspace:async()=>({admin:{},user:{id:'artist'},project:{id:'project'},membership:{id:'member'},roles:['Artist']}),hasAnyRole:(roles,allowed)=>roles.some(r=>allowed.includes(r))}});
  const fd=new FormData();fd.set('session_id','session');fd.set('title','Forged assignment');fd.set('assignee_id','member');
  await assert.rejects(api.assignSessionAction(fd),/cannot assign/);assert.equal(scoped,false);
 });
