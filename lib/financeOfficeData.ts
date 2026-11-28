@@ -21,11 +21,11 @@ export function asMovements(revenue:any[],membership:any[],expenses:any[]):Finan
  for(const r of revenue){
   const source=String(r.revenue_source||"");
   // Membership is recorded in its own ledger. Never double count its legacy revenue copy.
-  if(isMemberRevenue(source))continue;
+  const membershipCopy=isMemberRevenue(source)||isMemberRevenue(String(r.notes||"").match(/(?:^|\n)Category: ([^\n]+)/)?.[1]);
   out.push({id:r.id,project_id:r.project_id,kind:"income",source:"revenue",
-   date:r.received_date||r.expected_date||r.created_at||"",description:source||"Project income",
+   date:r.received_date||r.expected_date||r.created_at||"",description:(membershipCopy?"Membership income — review: ":"")+(source||"Project income"),
    amount:safeAmount(r.amount),currency:r.currency||"KES",
-   status:r.payment_status||"unverified",verified:r.payment_status==="paid"&&r.currency==="KES"});
+   status:r.payment_status||"unverified",verified:!membershipCopy&&r.payment_status==="paid"&&r.currency==="KES"});
  }
  for(const m of membership){
   out.push({id:m.id,project_id:m.project_id,kind:"income",source:"membership",
@@ -59,7 +59,7 @@ export async function loadFinanceOfficeData(){
  const db=createAdminClient();
  const [projects,revenues,memberships,expenses,invoices,books]=await Promise.all([
   readAllRows(()=>db.from("projects").select("id,code,name,owner_id,status").order("name").order("id")),
-  readAllRows(()=>db.from("revenue_records").select("id,project_id,revenue_source,amount,currency,payment_status,received_date,expected_date,created_at").order("id")),
+  readAllRows(()=>db.from("revenue_records").select("id,project_id,revenue_source,amount,currency,payment_status,received_date,expected_date,created_at,notes").order("id")),
   readAllRows(()=>db.from("project_membership_transactions").select("id,account_id,project_id,member_user_id,transaction_code,amount,currency,status,transaction_date,payment_period,created_at").order("id")),
   readAllRows(()=>db.from("project_expenses").select("id,project_id,category,amount,currency,payment_status,expense_date,created_at").order("id")),
   readAllRows(()=>db.from("project_payment_invoices").select("id,project_id,public_token,purpose,description,amount_kes,status,payer_email,created_at,paid_at").order("id")),

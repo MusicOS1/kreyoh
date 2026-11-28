@@ -17,14 +17,12 @@ import {
 
 const first=(v:any)=>Array.isArray(v)?v[0]:v;
 const MONTHLY_FEE=2000;
+import {isMemberRevenue} from "../../lib/financeBackoffice";
+import FinanceCorrectionForm from "../../components/FinanceCorrectionForm";
+import {correctProjectTransaction} from "./actions";
+import {financeAccountOptions} from "../../lib/financeAccountOptions";
 
-const isMembershipRevenue=(item:any)=>{
-  const source=String(item.revenue_source||"").toLowerCase();
-  return [
-    "membership","member fee","member fees","membership fee","membership fees",
-    "contribution","contributions","member contribution","member contributions"
-  ].some((term)=>source.includes(term));
-};
+const isMembershipRevenue=(item:any)=>isMemberRevenue(item.revenue_source)||isMemberRevenue(String(item.notes||"").match(/(?:^|\n)Category: ([^\n]+)/)?.[1]);
 
 const periodStart=(month:string)=>{
   const safe=/^\d{4}-\d{2}$/.test(month)?month:new Date().toISOString().slice(0,7);
@@ -128,6 +126,7 @@ export default async function FinancePage({
     .filter((x:any)=>x.payment_status==="committed"&&x.currency===currency)
     .reduce((s:number,x:any)=>s+Number(x.amount||0),0);
 
+  const correctionAccounts=isProjectAdmin?await financeAccountOptions(admin,project.id):[];
   const commercialRevenue=revenue.filter((x:any)=>!isMembershipRevenue(x));
 
   const commercialExpected=commercialRevenue
@@ -208,6 +207,7 @@ export default async function FinancePage({
     return <AppShell><div className={`content ${styles.root}`}><header><span className="eyebrow">{project.code} / PROJECT FINANCE</span><h1>Financial tracker</h1><p>{project.name} · Actual receipts and payments in KES. Expected income is excluded from available cash.</p></header><FinanceJourneyPanel projectName={project.name} isProjectAdmin={isProjectAdmin}/><section className={styles.totals}>{[['Money received',totalCashIn],['Money spent',paidSpend],['Available balance',cashAvailable],['Outstanding commitments',committedSpend]].map(([label,value])=><article key={String(label)}><span>{label}</span><strong>KES {Number(value).toLocaleString('en-KE')}</strong></article>)}</section>
     {isProjectAdmin&&<details><summary>Record income or expense</summary><p>Record money actually received or paid. Use the membership tools below for KES 2,000 member payments.</p><SimpleFinanceForm tracks={tracks.map((t:any)=>({id:t.id,name:t.working_title}))} members={members.map((m:any)=>({id:m.user_id,name:creatorDisplayName(first(m.profiles))}))}/></details>}
     <section><h2>Transaction history</h2><p>All currencies and statuses remain visible. Reversed, cancelled and unpaid entries do not contribute to available cash.</p><RecordBrowser label="transactions" items={history.map(r=>({id:r.id,title:r.title,code:r.detail,status:r.status,date:r.date}))}>{history.map(r=><details key={r.id} id={r.id} className={styles.row}><summary><span><strong>{r.href?<Link href={r.href}>{r.title}</Link>:r.title}</strong><small>{r.kind} · {String(r.date||'').slice(0,10)} · {r.status}</small></span><strong>{r.currency} {r.amount.toLocaleString('en-KE')}</strong></summary><div>{r.detail||'No additional notes recorded.'}</div></details>)}</RecordBrowser></section>
+    {isProjectAdmin&&<section className="panel"><h2>Correct income transactions</h2>{revenue.filter((r:any)=>r.payment_status!=="cancelled").map((r:any)=><details key={r.id}><summary>{r.revenue_source} · KES {Number(r.amount).toLocaleString("en-KE")}{isMembershipRevenue(r)?" · Membership — review":""}</summary><FinanceCorrectionForm action={correctProjectTransaction} projectId={project.id} id={r.id} source="revenue" accounts={correctionAccounts}/></details>)}</section>}
     <div className="panel"><h2>Membership payments and ledger</h2><p>See current member dues, enter a payment and view full payment references.</p><Link href="/finance">Open membership finance →</Link></div></div></AppShell>;
   }
   if(!isProjectAdmin){
