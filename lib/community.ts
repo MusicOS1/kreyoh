@@ -1,4 +1,6 @@
 import "server-only";
+import {cache} from "react";
+import {cookies} from "next/headers";
 import {readAllRows} from "./recordReads";
 import {getWorkspace} from "./workspace";
 import {createAdminClient} from "./supabase/admin";
@@ -10,10 +12,10 @@ export async function communityAccount(){
  if(workspace.profile?.account_status!=="active")throw new Error("Your account is not active.");
  return workspace;
 }
-export async function viewer(){const client=await createClient();const{data:{user}}=await client.auth.getUser();return user;}
-export async function chart(){
+export const viewer=cache(async()=>{const store=await cookies();if(!store.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name)))return null;const client=await createClient();const{data:{user}}=await client.auth.getUser();return user;});
+export async function chart({summary=false}:{summary?:boolean}={}){
  const admin=createAdminClient();
- const{data,error}=await readAllRows(()=>admin.from("music_weekly_chart").select("*").order("votes",{ascending:false}).order("release_at",{ascending:false}).order("id"));
+ const{data,error}=await readAllRows(()=>admin.from("music_weekly_chart").select(summary?"id,artist_id,title,artist_name,collection,has_cover,votes,explicit,debut,release_at":"*").order("votes",{ascending:false}).order("release_at",{ascending:false}).order("id"));
  if(error)throw new Error("The Billboard could not be loaded. Please try again.");
  const releases=data||[];
  if(!releases.length)return releases;
@@ -27,7 +29,7 @@ export async function chart(){
  for(let offset=0;offset<releases.length;offset+=batchSize){
   const ids=releases.slice(offset,offset+batchSize).map(release=>release.id);
   const [attributions,counts]=await Promise.all([
-   admin.from("music_catalogue_attributions")
+   summary?Promise.resolve({data:[]}):admin.from("music_catalogue_attributions")
     .select("release_id,credited_artist_profile_id").in("release_id",ids)
     .eq("credit_verified",true).not("credited_artist_profile_id","is",null),
    admin.rpc("public_release_play_counts",{p_release_ids:ids})

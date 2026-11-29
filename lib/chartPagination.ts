@@ -1,0 +1,3 @@
+/** Ten chart positions per page, including the podium on page one. */
+export function chartPage(count:number,raw?:string){const size=10,pages=Math.max(1,Math.ceil(count/size));const parsed=raw&&/^\d{1,8}$/.test(raw)?Number(raw):1;const number=Math.min(pages,Math.max(1,parsed));return {size,pages,number,offset:(number-1)*size};}
+export function chartPageHref(params:{collection?:string;artist?:string;q?:string},page:number){const query=new URLSearchParams();for(const key of ["collection","artist","q"] as const){if(params[key])query.set(key,params[key]!);}if(page>1)query.set("page",String(page));return "/billboard"+(query.size?"?"+query.toString():"");}
