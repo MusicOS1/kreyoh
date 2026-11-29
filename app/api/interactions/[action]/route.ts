@@ -43,7 +43,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
         const {admin,activeProjects}=await getWorkspace();const projectId=String(form.get('project_id')||''),trackId=String(form.get('track_id')||'');
         if(!activeProjects.some((project:any)=>project.id===projectId))return result;
         const [rows,plan]=await Promise.all([
-          admin.from('track_splits').select('id,contributor_id,external_credit_id,contribution_role,percentage,status,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)').eq('project_id',projectId).eq('track_id',trackId).order('created_at'),
+          admin.from('track_splits').select('id,contributor_id,external_credit_id,contribution_role,percentage,status,confirmed_at,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)').eq('project_id',projectId).eq('track_id',trackId).order('created_at'),
           admin.from('track_split_plans').select('version,status').eq('project_id',projectId).eq('track_id',trackId).maybeSingle()
         ]);
         if(rows.error||plan.error)return {...result,success:result.success+' Reload this proposal to see its current version.'};
