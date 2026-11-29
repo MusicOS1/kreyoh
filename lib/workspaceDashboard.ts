@@ -104,14 +104,14 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
       'project_documents',
       'id,project_id,title,document_type,summary,created_at',
     ),
-    kind === 'producer' && projectIds.length
+    (kind === 'producer' || kind === 'artist') && projectIds.length
       ? admin
           .from('beats')
           .select('id,project_id,title,status,bpm,musical_key', {
             count: 'exact',
           })
           .in('project_id', projectIds)
-          .eq('producer_user_id', user.id)
+          .eq(kind === 'producer' ? 'producer_user_id' : 'project_id', kind === 'producer' ? user.id : projectIds[0])
           .order('created_at', { ascending: false })
           .limit(6)
       : empty(),
@@ -468,6 +468,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
     hasProjects: workspace.activeProjects.length > 0,
     sections,
     metrics,
+    projectOverview:{tracks:tracks.error?null:tracks.count,beats:beats.error?null:beats.count,sessions:sessions.error?null:sessions.count,actions:tasks.error?null:tasks.count,pendingSplits:splits.error?null:splits.count},
     trackRows,tracksUnavailable:Boolean(tracks.error),
     projects: (workspace.activeProjects as any[]).filter((project) =>
       projectIds.includes(project?.id),

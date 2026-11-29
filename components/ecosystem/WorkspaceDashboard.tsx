@@ -15,7 +15,7 @@ export default async function WorkspaceDashboard({
   kind: WorkspaceKind;
   insightDays?:7|30|90;
 }) {
-  const { config, identity, projectIds, sections, metrics, projects, profile,trackRows,tracksUnavailable,canCreateTrack,canScheduleSession,canUploadBeat,hasProjects,availableProjects } =
+  const { config, identity, projectIds, sections, metrics, projects, profile,trackRows,tracksUnavailable,canCreateTrack,canScheduleSession,canUploadBeat,hasProjects,availableProjects, projectOverview } =
     await loadWorkspaceDashboard(kind);
   // Artist Home is a single entry point. Only real, artist-owned data is shown.
   if (kind === 'artist') {
@@ -31,6 +31,7 @@ export default async function WorkspaceDashboard({
         canCreateTrack={canCreateTrack}
         canScheduleSession={canScheduleSession}
         canUploadBeat={canUploadBeat}
+        projectOverview={projectOverview}
         recent={trackRows}
         recentUnavailable={tracksUnavailable}
       />

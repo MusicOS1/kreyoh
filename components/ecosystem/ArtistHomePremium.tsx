@@ -14,6 +14,7 @@ type Props={
  canCreateTrack:boolean;
  canScheduleSession:boolean;
  canUploadBeat:boolean;
+ projectOverview:{tracks:number|null;beats:number|null;sessions:number|null;actions:number|null;pendingSplits:number|null};
  recent:DashboardRow[];
  recentUnavailable:boolean;
  insightDays?:7|30|90;
@@ -26,7 +27,7 @@ function validImages(profile:any,avatar?:string|null):string[]{
    try{return new URL(url).protocol==="https:";}catch{return false;}
  }))].slice(0,5);
 }
-export default async function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,recent,recentUnavailable,insightDays=30}:Props){
+export default async function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,projectOverview,recent,recentUnavailable,insightDays=30}:Props){
  const insights=await loadArtistInsights(insightDays);
  const artistName=profile?.stage_name||profile?.nickname||profile?.full_name||identity.name||"Artist";
  const hasCurrentProject=Boolean(project);
@@ -36,13 +37,15 @@ export default async function ArtistHomePremium({identity,profile,project,availa
  const hasPublished=Boolean(insights.releases&&insights.releases>0);
  const hasPlays=Boolean(insights.plays&&insights.plays>0);
  const metricCards=[
+   {label:"Published releases",value:format(insights.releases),sub:"Currently live",icon:"♫"},
+   {label:"Total plays",value:format(insights.totalPlays),sub:"All-time qualified plays",icon:"▶"},
+   {label:"Total comments",value:format(insights.totalComments),sub:"All-time on published songs",icon:"✎"},
    {label:"Qualified plays",value:format(insights.plays),sub:"Last "+insightDays+" days",icon:"▶"},
    {label:"Unique listeners",value:format(insights.listeners),sub:"Distinct identifiable listeners",icon:"◉"},
    {label:"Followers",value:format(insights.followers),sub:"Currently following",icon:"♧"},
    {label:"New followers",value:format(insights.newFollowers),sub:"Last "+insightDays+" days",icon:"+"},
    {label:"Likes",value:format(insights.likes),sub:"On your published songs",icon:"♥"},
-   {label:"Comments",value:format(insights.comments),sub:"On your published songs",icon:"✎"},
-   {label:"Published releases",value:format(insights.releases),sub:"Currently live",icon:"♫"},
+   {label:"Comments",value:format(insights.comments),sub:"Last "+insightDays+" days",icon:"✎"},
  ];
  const max=Math.max(1,...(insights.days||[]).map(d=>d.plays));
  const points=(insights.days||[]).map((d,i)=>String(14+i*541/Math.max(1,(insights.days?.length||1)-1))+","+String(140-(d.plays/max)*110)).join(" ");
@@ -54,8 +57,6 @@ export default async function ArtistHomePremium({identity,profile,project,availa
      <h1>Artist home</h1>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
    </header>
-   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
-   <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id}/>
    <section className={styles.insights} aria-label="Your artist insights">
      <header className={styles.sectionHeading}>
        <div><h2>Your insights</h2><p>Real performance and audience activity on FACKTS Music.</p></div>
@@ -79,7 +80,7 @@ export default async function ArtistHomePremium({identity,profile,project,availa
          !insights.days?
            <div className={styles.emptyPanel}><strong>Detailed trend unavailable</strong><p>The total above is exact, but the full daily trend is not available.</p></div>:
            <div className={styles.plot}>
-             <svg viewBox="0 0 568 168" preserveAspectRatio="none" role="img" aria-label={"Recorded qualified plays for the last 30 days: "+insights.plays}>
+             <svg viewBox="0 0 568 168" preserveAspectRatio="none" role="img" aria-label={"Recorded qualified plays for the last "+insightDays+" days: "+insights.plays}>
                {[35,70,105,140].map(y=><line key={y} x1="14" x2="555" y1={y} y2={y} stroke="#ffffff18" strokeWidth="1"/>)}
                <polygon points={"14,140 "+points+" 555,140"} fill="#FF6A0020"/>
                <polyline points={points} fill="none" stroke="#FF6A00" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
@@ -104,6 +105,21 @@ export default async function ArtistHomePremium({identity,profile,project,availa
      </div>
      <p className={styles.trackingNote}>Plays count qualifying listens: 30 seconds for songs over a minute, or at least half for shorter recordings. Listeners are distinct identifiable listeners, not total plays. New followers means accounts following you whose follow was last saved in this period. All dates use UTC. Profile visits, profile clicks and paid subscribers are not yet tracked as artist statistics. Membership dues and project invoices are not artist earnings; payouts and revenue shares remain unreported until an approved allocation exists.</p>
    </section>
+   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
+   <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
+   {hasCurrentProject&&<section className={styles.projectOverview} aria-label="Selected project overview">
+     <header className={styles.sectionHeading}><div><h2>Project overview</h2><p>{projectName} · {project?.current_stage||"Project setup"}</p></div></header>
+     <div className={styles.metrics}>{[
+       {label:"Tracks",value:projectOverview.tracks,href:"/tracks"},
+       {label:"Beats",value:projectOverview.beats,href:"/beats"},
+       {label:"My accessible sessions",value:projectOverview.sessions,href:"/studio-sessions"},
+       {label:"My open tasks",value:projectOverview.actions,href:"/my-actions"},
+       {label:"Splits awaiting me",value:projectOverview.pendingSplits,href:"/splits?view=mine"}
+     ].map(item=><Link className={styles.metric} key={item.label} href={item.href}><div><span>{item.label}</span><strong>{format(item.value)}</strong><small>{item.value===null?"Unavailable":"Open records ↗"}</small></div></Link>)}</div>
+     <nav className={styles.projectTools} aria-label="Project operations">
+       <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link>
+     </nav>
+   </section>}
    <section className={styles.actions} aria-label="Quick artist actions">
      <div className={styles.sectionHeading}><div><h2>Quick actions</h2><p>Everything you need to keep making music.</p></div></div>
      <div className={styles.actionGrid}>
@@ -128,7 +144,7 @@ export default async function ArtistHomePremium({identity,profile,project,availa
      <div className={styles.sectionHeading}><div><h2>Recent recordings</h2><p>Work in progress stays private until released.</p></div><Link href="/tracks">All project music ↗</Link></div>
      {recentUnavailable?<p role="status">Recent recordings are temporarily unavailable.</p>:
        !recent.length?<div className={styles.emptyPanel}><strong>No project tracks yet</strong><p>{projectName} has no registered tracks. Recordings from other projects stay separate.</p><Link href={canCreateTrack?"/tracks?upload=1#upload-track":"/tracks"}>{canCreateTrack?"Add a private recording":"Open project tracks"} ↗</Link></div>:
-       <div className={styles.recentGrid}>{recent.slice(0,4).map(row=><Link href={row.href} key={row.id} className={styles.recentRow}>
+       <div className={styles.recentGrid}>{recent.slice(0,4).map(row=><Link href={row.href} key={row.id} className={styles.recentRow} data-recording-row="true">
          <span className={styles.recentArtwork}><img src={row.artwork||"/images/project-001-default-cover.png"} alt="" loading="lazy"/></span>
          <span className={styles.recentCopy}><strong>{row.title}</strong><small>{row.detail}</small><em>{row.status||"In progress"}</em></span>
          <span aria-hidden="true" className={styles.rowArrow}>↗</span>

@@ -11,7 +11,7 @@ test('artist sees all authorised projects, while tracks remain scoped to current
  assert.match(home,/<ProjectTracksNavigator projects=\{availableProjects\}/);
  assert.match(dash,/availableProjects:.*permittedIds.includes/);
  assert.match(nav,/action=\{selectProject\}/);
- assert.match(nav,/name="next" value="\/tracks"/);
+ assert.match(nav,/overviewPeriod\?`\/workspaces\/artist\?period=\$\{overviewPeriod\}`:"\/tracks"/);
  assert.match(action,/\.eq\("user_id", user\.id\)\.eq\("project_id", projectId\)\.eq\("status", "active"\)/);
  assert.match(dash,/const projectIds = selectedId && permittedIds.includes\(selectedId\)/);
 });

@@ -112,7 +112,7 @@ export default function EcosystemFrame({
         <section className={styles.projectCurrent} aria-label="Selected project">
           <small>CURRENT PROJECT</small>
           <strong>{projects.find(item=>item.id===projectId)?.name || projects[0].name || projects[0].code || 'Project'}</strong>
-          {projects.length > 1 && <details className={styles.projectChanger}>
+          {projects.length > 1 && !(active === "artist" && pathname === "/workspaces/artist") && <details className={styles.projectChanger}>
             <summary>Change project &amp; tracks</summary>
             <form action={selectProject} className={styles.project}>
               <input type="hidden" name="next" value={active === 'artist' ? '/workspaces/artist' : pathname} />
@@ -131,7 +131,6 @@ export default function EcosystemFrame({
           <details className={styles.moreTools}>
             <summary>More artist tools</summary>
             <Link href="/people">Collaborators</Link>
-            <Link href="/splits">Credits & splits</Link>
             <Link href="/releases">Prepare project release</Link>
             <Link href="/professional-record">Professional record</Link>
             <Link href="/opportunities">Opportunities</Link>
@@ -165,6 +164,7 @@ export default function EcosystemFrame({
     : active === 'artist' ? [
         { label: 'Home', href: '/workspaces/artist' },
         { label: 'Tracks', href: '/tracks#project-player' },
+        { label: 'Credits', href: '/splits' },
         { label: 'Releases', href: '/billboard/submit' },
         { label: 'Finance', href: '/finance' },
         { label: 'Payments', href: '/payments' },
@@ -221,7 +221,7 @@ export default function EcosystemFrame({
             href={workspaceHref(item.href, active)}
             aria-current={matches(item.href) ? 'page' : undefined}
           >
-            <span aria-hidden="true">{['◈', '▦', '◇', '♫'][index]}</span>
+            <span aria-hidden="true">{['◈', '♫', '◇', '▦', '◷', '↗'][index % 6]}</span>
             {item.label}
           </Link>
         ))}

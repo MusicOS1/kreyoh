@@ -1,5 +1,9 @@
 import {loadProjectSessions} from "../../lib/sessionAccess";
 import React from "react";
+import {cookies} from "next/headers";
+import {redirect} from "next/navigation";
+import {getExperienceIdentity} from "../../lib/experienceIdentity";
+import {preferredWorkspace} from "../../lib/workspaceExperience";
 import Link from "next/link";
 
 import AppShell from "../../components/AppShell";
@@ -101,7 +105,13 @@ const JOURNEY = [
   },
 ];
 
-export default async function WorkspacePage() {
+export default async function WorkspacePage({searchParams}:{searchParams:Promise<{workspace?:string}>}) {
+  const [identity,store,params]=await Promise.all([getExperienceIdentity(),cookies(),searchParams]);
+  const saved=store.get("fm_workspace")?.value;
+  const allowed=identity.workspaces.find(item=>item.kind===params.workspace&&item.kind!=="admin");
+  const selected=allowed||preferredWorkspace(identity.workspaces,saved?.startsWith(identity.id+":")?saved.slice(identity.id.length+1):null);
+  // Preserve non-artist operational workspaces; artist overview has one canonical route.
+  if(selected.kind==="artist")redirect("/workspaces/artist");
   const {
     user,
     supabase,
