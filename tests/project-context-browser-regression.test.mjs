@@ -7,8 +7,8 @@ test("Session 3 selection uses the visible My Projects card and checks its cooki
  const browser=read("tests/browser/session3-recovery.mjs");
  assert.match(projects,/className="panel project-discovery-card my-project-card"/);
  assert.match(projects,/action=\{selectProject\}/);
- assert.match(projects,/>Enter project<\/button>/);
- assert.match(browser,/getByRole\('button',\{name:'Enter project',exact:true\}\)/);
+ assert.match(projects,/>Open overview<\/button>/);
+ assert.match(browser,/getByRole\('button',\{name:'Open overview',exact:true\}\)/);
  assert.match(browser,/fackts_project_id/);
  assert.match(browser,/getByRole\('region',\{name:'Selected project'\}\)/);
  assert.doesNotMatch(browser,/getByLabel\('Switch project',\{exact:true\}\)/);

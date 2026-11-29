@@ -53,9 +53,9 @@ export default async function ArtistHomePremium({identity,profile,project,availa
  const startLabel=insights.days?.[0]?.day.slice(5)||"";
  const endLabel=insights.days?.at(-1)?.day.slice(5)||"";
  return <main className={styles.page}>
-   <header className={styles.pageHeader}>
-     <span className={styles.kicker}>FACKTS MUSIC / ARTIST</span>
-     <h1>Artist home</h1>
+   <h1 className={styles.visuallyHidden}>Artist home</h1>
+   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
+   <header className={styles.resumeHeader}>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
    </header>
    <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
@@ -72,7 +72,6 @@ export default async function ArtistHomePremium({identity,profile,project,availa
        <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link>
      </nav>
    </section>}
-   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
    <section className={styles.actions} aria-label="Quick artist actions">
      <div className={styles.sectionHeading}><div><h2>Quick actions</h2><p>Everything you need to keep making music.</p></div></div>
      <div className={styles.actionGrid}>
