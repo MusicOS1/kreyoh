@@ -8,6 +8,7 @@ import { useMusicIdentity } from '../SessionExperience';
 import { switchWorkspace } from '../../app/workspaces/actions';
 import { safeNext } from '../../lib/navigation';
 import { readPreference } from '../../lib/listeningState';
+import {visibleWorkspaceOptions} from '../../lib/workspaceExperience';
 import type {
   HeaderIdentity,
   WorkspaceKind,
@@ -123,7 +124,7 @@ export default function GlobalHeader({
           <>
             {active === 'listener' && creatorWorkspace && (
               <Link className={styles.workspaceShortcut} href={creatorWorkspace.href}>
-                {creatorWorkspace.kind === 'artist' ? 'Artist workspace' : 'My workspace'}
+                My workspace
               </Link>
             )}
             <Link
@@ -167,6 +168,7 @@ export default function GlobalHeader({
                     <small>One account. Your music and your work.</small>
                   </div>
                   <div className={styles.personal}>
+                    {creatorWorkspace&&<Link href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My workspace</Link>}
                     <Link
                       href="/fan?tab=My%20Library"
                       onClick={() => setOpen(false)}
@@ -193,7 +195,7 @@ export default function GlobalHeader({
                   </div>
                   <p className={styles.label}>YOUR WORKSPACES</p>
                   <form action={switchWorkspace} className={styles.workspaces}>
-                    {identity.workspaces.map((item) => (
+                    {visibleWorkspaceOptions(identity.workspaces).map((item) => (
                       <button
                         type="submit"
                         name="workspace"

@@ -69,7 +69,7 @@ export default async function ArtistHomePremium({identity,profile,project,availa
        {label:"Splits awaiting me",value:projectOverview.pendingSplits,href:"/splits?view=mine"}
      ].map(item=><Link className={styles.metric} key={item.label} href={item.href}><div><span>{item.label}</span><strong>{format(item.value)}</strong><small>{item.value===null?"Unavailable":"Open records ↗"}</small></div></Link>)}</div>
      <nav className={styles.projectTools} aria-label="Project operations">
-       <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link>
+       <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link><Link href="/tasks">Project tasks ↗</Link><Link href="/documents">Documents ↗</Link><Link href="/reports">Reports ↗</Link><Link href="/activity">Activity ↗</Link>
      </nav>
    </section>}
    <section className={styles.actions} aria-label="Quick artist actions">
