@@ -50,7 +50,7 @@ test("FACKTS chart is a single real-data ranking and the public comments use a r
  const component=file("components/BillboardChart.tsx");
  const comments=file("components/ReleaseComments.tsx");
  const api=file("app/api/releases/[releaseId]/comments/route.ts");
- assert.match(chart,/chart\(\)/);
+ assert.match(chart,/chart\(\{summary:true\}\)/);
  assert.match(chart,/BillboardChart/);
  assert.doesNotMatch(chart,/TrackPlaylist/);
  assert.match(component,/fc-podium/);

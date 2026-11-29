@@ -27,7 +27,7 @@ test("mobile player stays at the bottom above navigation and does not open as an
 });
 test("saved songs returned from the signed-in listener only",()=>{
  const api=file("app/api/listening/route.ts");
- assert.match(api,/const user=await viewer\(\)/);
+ assert.match(api,/const \[result,user\]=await Promise\.all/);assert.match(api,/viewer\(\)\.catch\(\(\)=>null\)/);
  assert.match(api,/\.eq\("user_id",user\.id\)\.eq\("kind","saved"\)/);
  assert.match(api,/Response\.json\(\{releases,savedIds\}/);
 });
