@@ -10,10 +10,11 @@ import EcosystemShell from './EcosystemShell';
 import ArtistHomePremium from './ArtistHomePremium';
 import styles from './WorkspaceDashboard.module.css';
 export default async function WorkspaceDashboard({
-  kind, insightDays=30,
+  kind, insightDays=30, insightsOpen=false,
 }: {
   kind: WorkspaceKind;
   insightDays?:7|30|90;
+  insightsOpen?:boolean;
 }) {
   const { config, identity, projectIds, sections, metrics, projects, profile,trackRows,tracksUnavailable,canCreateTrack,canScheduleSession,canUploadBeat,hasProjects,availableProjects, projectOverview } =
     await loadWorkspaceDashboard(kind);
@@ -23,6 +24,7 @@ export default async function WorkspaceDashboard({
     return <EcosystemShell active={kind}>
       <ArtistHomePremium
         insightDays={insightDays}
+        insightsOpen={insightsOpen}
         identity={identity}
         profile={profile}
         project={selectedProject}

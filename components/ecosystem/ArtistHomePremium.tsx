@@ -18,6 +18,7 @@ type Props={
  recent:DashboardRow[];
  recentUnavailable:boolean;
  insightDays?:7|30|90;
+ insightsOpen?:boolean;
 };
 const format=(n:number|null)=>n===null?"—":n.toLocaleString("en-KE");
 function validImages(profile:any,avatar?:string|null):string[]{
@@ -27,7 +28,7 @@ function validImages(profile:any,avatar?:string|null):string[]{
    try{return new URL(url).protocol==="https:";}catch{return false;}
  }))].slice(0,5);
 }
-export default async function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,projectOverview,recent,recentUnavailable,insightDays=30}:Props){
+export default async function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,projectOverview,recent,recentUnavailable,insightDays=30,insightsOpen=false}:Props){
  const insights=await loadArtistInsights(insightDays);
  const artistName=profile?.stage_name||profile?.nickname||profile?.full_name||identity.name||"Artist";
  const hasCurrentProject=Boolean(project);
@@ -57,11 +58,58 @@ export default async function ArtistHomePremium({identity,profile,project,availa
      <h1>Artist home</h1>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
    </header>
-   <section className={styles.insights} aria-label="Your artist insights">
+   <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
+   {hasCurrentProject&&<section className={styles.projectOverview} aria-label="Selected project overview">
+     <header className={styles.sectionHeading}><div><h2>Project overview</h2><p>{projectName} · {project?.current_stage||"Project setup"}</p></div></header>
+     <div className={styles.metrics}>{[
+       {label:"Tracks",value:projectOverview.tracks,href:"/tracks"},
+       {label:"Beats",value:projectOverview.beats,href:"/beats"},
+       {label:"My accessible sessions",value:projectOverview.sessions,href:"/studio-sessions"},
+       {label:"My open tasks",value:projectOverview.actions,href:"/my-actions"},
+       {label:"Splits awaiting me",value:projectOverview.pendingSplits,href:"/splits?view=mine"}
+     ].map(item=><Link className={styles.metric} key={item.label} href={item.href}><div><span>{item.label}</span><strong>{format(item.value)}</strong><small>{item.value===null?"Unavailable":"Open records ↗"}</small></div></Link>)}</div>
+     <nav className={styles.projectTools} aria-label="Project operations">
+       <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link>
+     </nav>
+   </section>}
+   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
+   <section className={styles.actions} aria-label="Quick artist actions">
+     <div className={styles.sectionHeading}><div><h2>Quick actions</h2><p>Everything you need to keep making music.</p></div></div>
+     <div className={styles.actionGrid}>
+       <Link href={hasCurrentProject?"/finance":projectHref} className={styles.action}><span aria-hidden="true">◈</span><div><strong>Finance & earnings</strong><small>See project money and what's not yet allocated to you.</small></div><b aria-hidden="true">↗</b></Link>
+       <Link href={hasCurrentProject?"/payments":projectHref} className={styles.action}><span aria-hidden="true">↗</span><div><strong>Payments & links</strong><small>See how project payment requests are issued and confirmed.</small></div><b aria-hidden="true">↗</b></Link>
+       <Link href={hasCurrentProject?"/tracks#project-player":projectHref} className={styles.action}><span aria-hidden="true">▶</span><div><strong>My project tracks</strong><small>Find recordings and listen in {projectName}.</small></div><b aria-hidden="true">↗</b></Link>
+       <Link href={hasCurrentProject&&canCreateTrack?"/tracks?upload=1#upload-track":projectHref} className={styles.action}>
+         <span aria-hidden="true">♫</span><div><strong>{hasCurrentProject?"Upload to project":"Start a project"}</strong><small>{hasCurrentProject?"Add private recordings and drafts.":"Make a home for your first recording."}</small></div><b aria-hidden="true">↗</b>
+       </Link>
+       <Link href={hasCurrentProject&&canScheduleSession?"/studio-sessions#schedule-session":projectHref} className={styles.action}>
+         <span aria-hidden="true">▦</span><div><strong>Book a session</strong><small>Plan studio time and collaborators.</small></div><b aria-hidden="true">↗</b>
+       </Link>
+       <Link href={hasProjects?"/billboard/submit":projectHref} className={styles.action}>
+         <span aria-hidden="true">◉</span><div><strong>Release & fan support</strong><small>Submit music, share the public link and build your audience.</small></div><b aria-hidden="true">↗</b>
+       </Link>
+       <Link href={canUploadBeat?"/beats?upload=1#upload-beat":"/beats"} className={styles.action}>
+         <span aria-hidden="true">♬</span><div><strong>Beat Library</strong><small>{canUploadBeat?"Explore or upload instrumentals.":"Discover beats and producers."}</small></div><b aria-hidden="true">↗</b>
+       </Link>
+     </div>
+   </section>
+   {hasCurrentProject&&<section className={styles.recent} aria-label="Recent project recordings">
+     <div className={styles.sectionHeading}><div><h2>Recent recordings</h2><p>Work in progress stays private until released.</p></div><Link href="/tracks">All project music ↗</Link></div>
+     {recentUnavailable?<p role="status">Recent recordings are temporarily unavailable.</p>:
+       !recent.length?<div className={styles.emptyPanel}><strong>No project tracks yet</strong><p>{projectName} has no registered tracks. Recordings from other projects stay separate.</p><Link href={canCreateTrack?"/tracks?upload=1#upload-track":"/tracks"}>{canCreateTrack?"Add a private recording":"Open project tracks"} ↗</Link></div>:
+       <div className={styles.recentGrid}>{recent.slice(0,4).map(row=><Link href={row.href} key={row.id} className={styles.recentRow} data-recording-row="true">
+         <span className={styles.recentArtwork}><img src={row.artwork||"/images/project-001-default-cover.png"} alt="" loading="lazy"/></span>
+         <span className={styles.recentCopy}><strong>{row.title}</strong><small>{row.detail}</small><em>{row.status||"In progress"}</em></span>
+         <span aria-hidden="true" className={styles.rowArrow}>↗</span>
+       </Link>)}</div>}
+   </section>}
+   <details id="your-insights" className={styles.insightsDisclosure} open={insightsOpen}>
+     <summary className={styles.insightsSummary}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>⌄</span></summary>
+     <section className={styles.insights} aria-label="Your artist insights">
      <header className={styles.sectionHeading}>
-       <div><h2>Your insights</h2><p>Real performance and audience activity on FACKTS Music.</p></div>
+       <div><p>Real performance and audience activity on FACKTS Music.</p></div>
        <nav className={styles.periodFilter} aria-label="Artist insights date range">
-         {([7,30,90] as const).map(days=><Link key={days} href={"/workspaces/artist?period="+days} aria-current={insightDays===days?"page":undefined}>{days} days</Link>)}
+         {([7,30,90] as const).map(days=><Link key={days} href={"/workspaces/artist?period="+days+"&insights=1#your-insights"} aria-current={insightDays===days?"page":undefined}>{days} days</Link>)}
        </nav>
      </header>
      <div className={styles.metrics}>
@@ -105,50 +153,6 @@ export default async function ArtistHomePremium({identity,profile,project,availa
      </div>
      <p className={styles.trackingNote}>Plays count qualifying listens: 30 seconds for songs over a minute, or at least half for shorter recordings. Listeners are distinct identifiable listeners, not total plays. New followers means accounts following you whose follow was last saved in this period. All dates use UTC. Profile visits, profile clicks and paid subscribers are not yet tracked as artist statistics. Membership dues and project invoices are not artist earnings; payouts and revenue shares remain unreported until an approved allocation exists.</p>
    </section>
-   <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
-   <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
-   {hasCurrentProject&&<section className={styles.projectOverview} aria-label="Selected project overview">
-     <header className={styles.sectionHeading}><div><h2>Project overview</h2><p>{projectName} · {project?.current_stage||"Project setup"}</p></div></header>
-     <div className={styles.metrics}>{[
-       {label:"Tracks",value:projectOverview.tracks,href:"/tracks"},
-       {label:"Beats",value:projectOverview.beats,href:"/beats"},
-       {label:"My accessible sessions",value:projectOverview.sessions,href:"/studio-sessions"},
-       {label:"My open tasks",value:projectOverview.actions,href:"/my-actions"},
-       {label:"Splits awaiting me",value:projectOverview.pendingSplits,href:"/splits?view=mine"}
-     ].map(item=><Link className={styles.metric} key={item.label} href={item.href}><div><span>{item.label}</span><strong>{format(item.value)}</strong><small>{item.value===null?"Unavailable":"Open records ↗"}</small></div></Link>)}</div>
-     <nav className={styles.projectTools} aria-label="Project operations">
-       <Link href="/splits">Credits & splits ↗</Link><Link href="/production">Production & readiness ↗</Link><Link href="/people">Collaborators ↗</Link><Link href="/releases">Prepare release ↗</Link><Link href="/member-dashboard">My tasks & approvals ↗</Link>
-     </nav>
-   </section>}
-   <section className={styles.actions} aria-label="Quick artist actions">
-     <div className={styles.sectionHeading}><div><h2>Quick actions</h2><p>Everything you need to keep making music.</p></div></div>
-     <div className={styles.actionGrid}>
-       <Link href={hasCurrentProject?"/finance":projectHref} className={styles.action}><span aria-hidden="true">◈</span><div><strong>Finance & earnings</strong><small>See project money and what's not yet allocated to you.</small></div><b aria-hidden="true">↗</b></Link>
-       <Link href={hasCurrentProject?"/payments":projectHref} className={styles.action}><span aria-hidden="true">↗</span><div><strong>Payments & links</strong><small>See how project payment requests are issued and confirmed.</small></div><b aria-hidden="true">↗</b></Link>
-       <Link href={hasCurrentProject?"/tracks#project-player":projectHref} className={styles.action}><span aria-hidden="true">▶</span><div><strong>My project tracks</strong><small>Find recordings and listen in {projectName}.</small></div><b aria-hidden="true">↗</b></Link>
-       <Link href={hasCurrentProject&&canCreateTrack?"/tracks?upload=1#upload-track":projectHref} className={styles.action}>
-         <span aria-hidden="true">♫</span><div><strong>{hasCurrentProject?"Upload to project":"Start a project"}</strong><small>{hasCurrentProject?"Add private recordings and drafts.":"Make a home for your first recording."}</small></div><b aria-hidden="true">↗</b>
-       </Link>
-       <Link href={hasCurrentProject&&canScheduleSession?"/studio-sessions#schedule-session":projectHref} className={styles.action}>
-         <span aria-hidden="true">▦</span><div><strong>Book a session</strong><small>Plan studio time and collaborators.</small></div><b aria-hidden="true">↗</b>
-       </Link>
-       <Link href={hasProjects?"/billboard/submit":projectHref} className={styles.action}>
-         <span aria-hidden="true">◉</span><div><strong>Release & fan support</strong><small>Submit music, share the public link and build your audience.</small></div><b aria-hidden="true">↗</b>
-       </Link>
-       <Link href={canUploadBeat?"/beats?upload=1#upload-beat":"/beats"} className={styles.action}>
-         <span aria-hidden="true">♬</span><div><strong>Beat Library</strong><small>{canUploadBeat?"Explore or upload instrumentals.":"Discover beats and producers."}</small></div><b aria-hidden="true">↗</b>
-       </Link>
-     </div>
-   </section>
-   {hasCurrentProject&&<section className={styles.recent} aria-label="Recent project recordings">
-     <div className={styles.sectionHeading}><div><h2>Recent recordings</h2><p>Work in progress stays private until released.</p></div><Link href="/tracks">All project music ↗</Link></div>
-     {recentUnavailable?<p role="status">Recent recordings are temporarily unavailable.</p>:
-       !recent.length?<div className={styles.emptyPanel}><strong>No project tracks yet</strong><p>{projectName} has no registered tracks. Recordings from other projects stay separate.</p><Link href={canCreateTrack?"/tracks?upload=1#upload-track":"/tracks"}>{canCreateTrack?"Add a private recording":"Open project tracks"} ↗</Link></div>:
-       <div className={styles.recentGrid}>{recent.slice(0,4).map(row=><Link href={row.href} key={row.id} className={styles.recentRow} data-recording-row="true">
-         <span className={styles.recentArtwork}><img src={row.artwork||"/images/project-001-default-cover.png"} alt="" loading="lazy"/></span>
-         <span className={styles.recentCopy}><strong>{row.title}</strong><small>{row.detail}</small><em>{row.status||"In progress"}</em></span>
-         <span aria-hidden="true" className={styles.rowArrow}>↗</span>
-       </Link>)}</div>}
-   </section>}
+   </details>
  </main>;
 }
