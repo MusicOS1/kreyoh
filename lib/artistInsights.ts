@@ -39,15 +39,15 @@ export async function loadArtistInsights(periodDays:7|30|90=30):Promise<ArtistIn
   // Each page is capped to protect rendering time; incomplete detail is never presented.
   const batches:string[][]=[];
   for(let i=0;i<releases.length;i+=60)batches.push(releases.slice(i,i+60).map(r=>r.id));
-  const result=await Promise.all(batches.map(ids=>admin.from("music_play_sessions")
+  const [result,feedback,lifetime]=await Promise.all([Promise.all(batches.map(ids=>admin.from("music_play_sessions")
     .select("release_id,listener_key,qualified_at",{count:"exact"})
     .in("release_id",ids)
     .not("qualified_at","is",null)
     .gte("qualified_at",start.toISOString())
     .lte("qualified_at",now.toISOString())
     .order("qualified_at",{ascending:false})
-    .limit(2000)));
-  const feedback=await Promise.all(batches.map(async ids=>{
+    .limit(2000))),
+  Promise.all(batches.map(async ids=>{
     const [likes,comments]=await Promise.all([
       admin.from("music_release_likes").select("release_id",{head:true,count:"exact"})
         .in("release_id",ids).gte("created_at",start.toISOString()).lte("created_at",now.toISOString()),
@@ -56,8 +56,8 @@ export async function loadArtistInsights(periodDays:7|30|90=30):Promise<ArtistIn
         .lte("created_at",now.toISOString()).is("deleted_at",null)
     ]);
     return {likes,comments};
-  }));
-  const lifetime=await Promise.all(batches.map(async ids=>{const [plays,comments]=await Promise.all([admin.from('music_play_sessions').select('release_id',{head:true,count:'exact'}).in('release_id',ids).not('qualified_at','is',null).lte('qualified_at',now.toISOString()),admin.from('music_release_comments').select('id',{head:true,count:'exact'}).in('release_id',ids).is('deleted_at',null).lte('created_at',now.toISOString())]);return {plays,comments};}));
+  })),
+  Promise.all(batches.map(async ids=>{const [plays,comments]=await Promise.all([admin.from('music_play_sessions').select('release_id',{head:true,count:'exact'}).in('release_id',ids).not('qualified_at','is',null).lte('qualified_at',now.toISOString()),admin.from('music_release_comments').select('id',{head:true,count:'exact'}).in('release_id',ids).is('deleted_at',null).lte('created_at',now.toISOString())]);return {plays,comments};}))]);
   const totalPlays=lifetime.some(r=>r.plays.error||r.plays.count===null)?null:lifetime.reduce((sum,r)=>sum+(r.plays.count||0),0);
   const totalComments=lifetime.some(r=>r.comments.error||r.comments.count===null)?null:lifetime.reduce((sum,r)=>sum+(r.comments.count||0),0);
   const likes=feedback.some(r=>r.likes.error||r.likes.count===null)?null:

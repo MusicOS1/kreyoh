@@ -8,7 +8,7 @@ import {financeAccountOptions} from "../../../../lib/financeAccountOptions";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 export default async function AllTransactions({searchParams}:{
  searchParams:Promise<{q?:string;type?:string;period?:string;project?:string}>}){
- const data=await loadFinanceOfficeData();
+ const data=await loadFinanceOfficeData("movements");
  const accounts=await financeAccountOptions(createAdminClient());
  const params=await searchParams;
  const q=(params.q||"").trim().toLowerCase().slice(0,80);

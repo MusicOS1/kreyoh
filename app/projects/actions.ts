@@ -10,12 +10,11 @@ const read = (fd: FormData, key: string) => String(fd.get(key) || "").trim();
 
 export async function selectProject(formData: FormData) {
   const projectId = read(formData, "project_id");
-  const { user, admin } = await getWorkspace();
-  const { data: membership } = await admin.from("project_members").select("id")
-    .eq("user_id", user.id).eq("project_id", projectId).eq("status", "active").maybeSingle();
-  if (!membership) throw new Error("You do not have access to that project.");
+  const {activeProjects}=await getWorkspace();
+  // Fresh, verified active memberships for this action already establish access.
+  if (!activeProjects.some((project:any)=>project.id===projectId)) throw new Error("You do not have access to that project.");
   (await cookies()).set("fackts_project_id", projectId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
-  revalidatePath("/", "layout");
+  // Setting the context cookie invalidates the client Router Cache; do not purge the entire layout.
   const next=safeNext(read(formData,"next"),"/member-dashboard");
   redirect(next.startsWith("/project-entry") ? "/member-dashboard" : next);
 }

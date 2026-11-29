@@ -5,7 +5,11 @@ import { isControlRoomUser } from './controlRoom';
 import { workspaceOptions, type HeaderIdentity } from './workspaceExperience';
 export const getExperienceIdentity = cache(async () => {
   const workspace = await getWorkspace();
-  const adminAccess = await isControlRoomUser(workspace.user.id);
+  const [adminAccess,professions,notificationResult]=await Promise.all([
+    isControlRoomUser(workspace.user.id),
+    professionalIdentityTypes(workspace.admin,workspace.user.id,workspace.profile?.creator_types),
+    workspace.admin.from("notifications").select("id",{head:true,count:"exact"}).eq("user_id",workspace.user.id).is("read_at",null),
+  ]);
   const assigned = [
     ...new Set([
       ...workspace.roles,
@@ -13,15 +17,11 @@ export const getExperienceIdentity = cache(async () => {
     ]),
   ];
   const options = workspaceOptions(
-    await professionalIdentityTypes(workspace.admin,workspace.user.id,workspace.profile?.creator_types),
+    professions,
     assigned,
     adminAccess,
   );
-  const { count, error } = await workspace.admin
-    .from('notifications')
-    .select('id', { head: true, count: 'exact' })
-    .eq('user_id', workspace.user.id)
-    .is('read_at', null);
+  const {count,error}=notificationResult;
   const identity: HeaderIdentity = {
     id: workspace.user.id,
     name:
