@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {Suspense} from "react";
+import {chartPage,chartPageHref} from "../../lib/chartPagination";
 import {fanHeroSettings} from "../../lib/fanHero";
 import ConfiguredFanHero from "../../components/ConfiguredFanHero";
 import PublicNavigation from "../../components/PublicNavigation";
@@ -10,25 +12,32 @@ import "./billboard.css";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"FACKTS Billboard | Weekly Music Chart",description:"The ranked music chart for independent FACKTS artists. Discover, play and support real releases."};
-export default async function Billboard({searchParams}:{searchParams:Promise<{collection?:string;artist?:string;q?:string}>}){
- const params=await searchParams;
- const [releases,user,heroSettings]=await Promise.all([chart(),viewer(),fanHeroSettings()]);
- const customHero=heroSettings.billboard.enabled?heroSettings.billboard:undefined;
- const votedResult=user?await createAdminClient().from("music_votes").select("release_id").eq("user_id",user.id).eq("week_start",currentChartWeek()):{data:[]};
- const votedIds=(votedResult.data||[]).map(row=>row.release_id);
+type ChartParams={collection?:string;artist?:string;q?:string;page?:string};
+export default function Billboard({searchParams}:{searchParams:Promise<ChartParams>}){
+ return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><main className="fm-chart-page"><Suspense fallback={<ChartLoading/>}><BillboardContent searchParams={searchParams}/></Suspense></main><PublicFooter/></>;
+}
+function ChartLoading(){return <header className="fc-chart-header" role="status"><div className="fc-brand-kicker">FACKTS MUSIC CHARTS</div><h1>FACKTS <span>BILLBOARD.</span></h1><p>Loading current rankings…</p><div className="fc-chart-loading" aria-hidden="true"><span/><span/><span/></div></header>;}
+async function chartAccount(){const user=await viewer();if(!user)return {user:null,votedIds:[] as string[],savedIds:[] as string[]};const admin=createAdminClient();const [votes,saved]=await Promise.all([admin.from("music_votes").select("release_id").eq("user_id",user.id).eq("week_start",currentChartWeek()),admin.from("fan_music_library").select("item_id").eq("user_id",user.id).eq("kind","saved").limit(1000)]);return {user,votedIds:(votes.data||[]).map(row=>row.release_id),savedIds:(saved.data||[]).map(row=>row.item_id)};}
+async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams>}){
+ const [params,releases,account,heroSettings]=await Promise.all([searchParams,chart({summary:true}),chartAccount(),fanHeroSettings().catch(()=>null)]);
+ const {user,votedIds,savedIds}=account;
+ const customHero=heroSettings?.billboard.enabled?heroSettings.billboard:undefined;
  const query=(params.q||"").trim().slice(0,120).toLowerCase();
  const filtered=releases.filter(r=>
   (!params.collection||r.collection===params.collection)&&(!params.artist||r.artist_id===params.artist)&&
   (!query||[r.title,r.artist_name,r.collection||""].join(" ").toLowerCase().includes(query)));
- const entries:ChartEntry[]=filtered.map(r=>({
+ const ranks=new Map(releases.map((r,index)=>[r.id,index+1]));
+ const page=chartPage(filtered.length,params.page);
+ const entries:ChartEntry[]=filtered.slice(page.offset,page.offset+page.size).map(r=>({
   id:r.id,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
   collection:r.collection,has_cover:r.has_cover,votes:r.votes,plays:r.plays,explicit:r.explicit,debut:r.debut,
-  release_at:r.release_at,position:releases.findIndex(x=>x.id===r.id)+1
+  release_at:r.release_at,position:ranks.get(r.id)!
  }));
  const week=new Date(currentChartWeek()+"T12:00:00+03:00");
  const dateLabel=new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(week);
  const isFiltered=Boolean(params.collection||params.artist||query);
- return <><PublicNavigation/><main className="fm-chart-page">
+ const catalogue=releases.map(r=>({id:r.id,title:r.title,artist_name:r.artist_name,has_cover:r.has_cover}));
+ return <>
   {customHero?<div className="fm-billboard-custom">
    <ConfiguredFanHero hero={customHero}/>
    <div className="fc-chart-meta"><span>WEEK OF {dateLabel.toUpperCase()}</span><span>{releases.length} LIVE SONGS</span><span>UPDATED WEEKLY</span></div>
@@ -45,12 +54,14 @@ export default async function Billboard({searchParams}:{searchParams:Promise<{co
    <div className="fc-chart-toolbar-copy"><strong>{isFiltered?"Filtered chart":"This week's rankings"}</strong><span>Discover the music behind the numbers.</span></div>
    <form className="fc-chart-search" method="get" action="/billboard">
     <label className="fc-sr-only" htmlFor="fc-chart-q">Search songs or artists</label>
+    {params.collection&&<input type="hidden" name="collection" value={params.collection}/>} {params.artist&&<input type="hidden" name="artist" value={params.artist}/>}
     <input id="fc-chart-q" name="q" defaultValue={params.q||""} maxLength={120} placeholder="Search songs or artists"/>
     <button type="submit">Search</button>
    </form>
   </div>
   {isFiltered&&<div className="fc-back-chart"><Link href="/billboard">← Full Billboard</Link></div>}
-  <BillboardChart entries={entries} allCount={releases.length} userId={user?.id} votedIds={votedIds} featured={!isFiltered}/>
+  <BillboardChart entries={entries} catalogue={catalogue} savedIds={savedIds} allCount={filtered.length} userId={user?.id} votedIds={votedIds} featured={!isFiltered&&page.number===1}/>
+  {page.pages>1&&<nav className="fc-pagination" aria-label="Billboard pages">{page.number>1?<Link prefetch={false} href={chartPageHref(params,page.number-1)}>← Previous</Link>:<span/>}<span>Page {page.number} of {page.pages} · {page.offset+1}–{Math.min(page.offset+page.size,filtered.length)} of {filtered.length}</span>{page.number<page.pages?<Link prefetch={false} href={chartPageHref(params,page.number+1)}>Next →</Link>:<span/>}</nav>}
   <div className="fc-chart-outro"><div><span>YOUR NEXT FAVOURITE</span><h2>Starts with an artist.</h2></div><Link href="/creators">Discover FACKTS artists ↗</Link></div>
- </main><PublicFooter/></>;
+ </>;
 }

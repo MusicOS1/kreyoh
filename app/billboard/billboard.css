@@ -171,3 +171,5 @@
 .fm-chart-detail-page .fm-project-disclosure-note{
  font-size:12px;line-height:1.55;color:#a1a1aa
 }
+
+.fc-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0;color:#A1A1AA;font-size:12px}.fc-pagination a{min-height:44px;display:inline-flex;align-items:center;padding:10px 15px;border:1px solid #FF6A00;border-radius:9px;color:#FFB077;text-decoration:none;font-weight:700}.fc-chart-loading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}.fc-chart-loading span{display:block;background:#171717;border:1px solid #ffffff14;border-radius:12px;aspect-ratio:1.4}@media(max-width:700px){.fc-pagination{gap:6px}.fc-pagination a{padding:9px}.fc-pagination>span{text-align:center}.fc-chart-loading{grid-template-columns:1fr}.fc-chart-loading span:not(:first-child){display:none}}

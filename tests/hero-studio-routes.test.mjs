@@ -17,7 +17,7 @@ test("published fan heroes render across listening tabs and public routes",()=>{
  assert.match(listener,/tab==="Artists"[\s\S]*?ConfiguredFanHero/);
  for(const area of ["Albums & EPs","Shows","My Library","Following","Recently played"])
   assert.ok(listener.includes(area));
- assert.match(billboard,/heroSettings\.billboard\.enabled/);
+ assert.match(billboard,/heroSettings\?\.billboard\.enabled/);
  assert.match(billboard,/ConfiguredFanHero hero=\{customHero\}/);
  assert.match(directory,/heroSettings\.artists\.enabled/);
  assert.match(profile,/ConfiguredFanHero hero=\{hero\}/);

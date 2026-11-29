@@ -43,8 +43,8 @@ export default function PublicNavigationClient({ identity: initialIdentity }: { 
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); window.removeEventListener('resize', resize); };
   }, [open, explore]);
   const accountLinks = <>
-    {identity ? <><Link href="/fan?tab=My%20Library" onClick={close}>My Library</Link><Link href="/home" onClick={close}>My Workspace</Link></> : <Link href="/login" onClick={close}>Sign In</Link>}
-    <Link href={identity ? '/fan' : '/signup'} className={styles.cta} onClick={close}>{identity ? 'Continue Listening' : 'Join FACKTS'} <ArrowUpRight size={15} /></Link>
+    {identity ? <><Link prefetch={false} href="/fan?tab=My%20Library" onClick={close}>My Library</Link><Link prefetch={false} href="/home" onClick={close}>My Workspace</Link></> : <Link href="/login" onClick={close}>Sign In</Link>}
+    <Link prefetch={false} href={identity ? '/fan' : '/signup'} className={styles.cta} onClick={close}>{identity ? 'Continue Listening' : 'Join FACKTS'} <ArrowUpRight size={15} /></Link>
   </>;
 
   return <header className={`${styles.header} ${bodyFont.variable} ${displayFont.variable}`} ref={root} data-home-navigation data-public-navigation>
@@ -68,13 +68,13 @@ export default function PublicNavigationClient({ identity: initialIdentity }: { 
       <button ref={mobileTrigger} type="button" className={styles.mobileTrigger} aria-controls="fm-public-mobile-menu" aria-expanded={open} aria-label="Toggle navigation" onClick={() => { setOpen(value => !value); setExplore(false); }}><span>{open ? 'Close' : 'Menu'}</span><span aria-hidden="true">{open ? '×' : '☰'}</span></button>
     </div>
     {explore && <nav id="fm-explore-panel" className={styles.mega} aria-label="Explore music">
-      <div className={styles.musicGroup}><p className={styles.eyebrow}>FIND YOUR FREQUENCY</p>{musicLinks.map(({ title, copy, href, icon: Icon }) => <Link className={styles.menuLink} href={href} key={href} onClick={close}><span className={styles.icon}><Icon size={21} /></span><span><strong>{title}</strong><small>{copy}</small></span><ArrowUpRight size={16} /></Link>)}</div>
-      <div className={styles.personalGroup}><p className={styles.eyebrow}>MAKE IT YOURS</p><Link className={styles.textLink} href="/fan?tab=My%20Library" onClick={close}><strong>Your music library</strong><small>Keep the records you come back to.</small></Link><Link className={styles.textLink} href="/home" onClick={close}><strong>Your creative workspace</strong><small>One account. A place for your craft.</small></Link><Link className={styles.textLink} href="/messages" onClick={close}><strong>Stay connected</strong><small>Continue the conversation.</small></Link>{!identity && <p className={styles.memberNote}>Sign in to collect music and connect.</p>}</div>
+      <div className={styles.musicGroup}><p className={styles.eyebrow}>FIND YOUR FREQUENCY</p>{musicLinks.map(({ title, copy, href, icon: Icon }) => <Link prefetch={false} className={styles.menuLink} href={href} key={href} onClick={close}><span className={styles.icon}><Icon size={21} /></span><span><strong>{title}</strong><small>{copy}</small></span><ArrowUpRight size={16} /></Link>)}</div>
+      <div className={styles.personalGroup}><p className={styles.eyebrow}>MAKE IT YOURS</p><Link prefetch={false} className={styles.textLink} href="/fan?tab=My%20Library" onClick={close}><strong>Your music library</strong><small>Keep the records you come back to.</small></Link><Link prefetch={false} className={styles.textLink} href="/home" onClick={close}><strong>Your creative workspace</strong><small>One account. A place for your craft.</small></Link><Link prefetch={false} className={styles.textLink} href="/messages" onClick={close}><strong>Stay connected</strong><small>Continue the conversation.</small></Link>{!identity && <p className={styles.memberNote}>Sign in to collect music and connect.</p>}</div>
       <Link className={styles.feature} href="/about" onClick={close}><img src="/branding/fackts-creative-community.jpg" alt="" /><div><span className={styles.eyebrow}>THE FACKTS COMMUNITY</span><h2><span>More than<br />a listening room.</span></h2><p>Meet the creative world around the music.</p><span className={styles.featureCta}>Step inside <ArrowUpRight size={17} /></span></div></Link>
     </nav>}
     {open && <nav id="fm-public-mobile-menu" className={styles.mobile} aria-label="Mobile navigation">
       <p className={styles.eyebrow}>MUSIC. PEOPLE. POSSIBILITY.</p><div className={styles.mobileLinks}>{links.map(([label, href]) => <Link prefetch={false} href={href} key={href} onClick={close} aria-current={pathname === href ? 'page' : undefined}>{label}<ArrowUpRight size={17} /></Link>)}</div>
-      <div className={styles.mobileMusic}><Link href="/billboard" onClick={close}><DiscIcon size={18} />Billboard</Link><Link href="/home" onClick={close}><BriefcaseIcon size={18} />Your workspace</Link></div>
+      <div className={styles.mobileMusic}><Link prefetch={false} href="/billboard" onClick={close}><DiscIcon size={18} />Billboard</Link><Link prefetch={false} href="/home" onClick={close}><BriefcaseIcon size={18} />Your workspace</Link></div>
       <div className={styles.mobileAccount}>{accountLinks}</div>
     </nav>}
   </header>;
