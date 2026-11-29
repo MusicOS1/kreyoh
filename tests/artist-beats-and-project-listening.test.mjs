@@ -23,8 +23,8 @@ test('only one full project listening player remains in the project tools',()=>{
   assert.match(tracks,/<TrackPlaylist/);
   assert.doesNotMatch(production,/<TrackPlaylist/);
   assert.doesNotMatch(room,/featuredTrackAudio|featuredTrackAssetsResult/);
-  assert.match(room,/Open in project listening room/);
+  assert.match(room,/redirect\(legacyProjectRoomHref/);
   assert.match(production,/Open the single project listening room/);
   // Listening to source beats is a different workflow and remains available.
-  assert.match(room,/<BeatAudioPlayer/);
+  assert.match(beats,/<BeatAudioPlayer/);
 });

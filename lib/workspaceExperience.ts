@@ -69,7 +69,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
     identities: ['Artist'],
     assigned: ['Artist'],
     links: tools([
-      ['Artist home', '/workspaces/artist'],
+      ['My workspace', '/workspaces/artist'],
       ['Projects', '/projects'],
       ['My project tracks', '/tracks#project-player'],
       ['Beat Library', '/beats'],
@@ -78,6 +78,11 @@ export const WORKSPACES: WorkspaceConfig[] = [
       ['Credits & splits', '/splits'],
       ['Production & readiness', '/production'],
       ['My tasks & approvals', '/member-dashboard'],
+      ['Collaborators', '/people'],
+      ['Project tasks', '/tasks'],
+      ['Documents & agreements', '/documents'],
+      ['Project reports', '/reports'],
+      ['Project activity', '/activity'],
       ['Releases & fan support', '/billboard/submit'],
       ['Finance & earnings', '/finance'],
       ['Payments & links', '/payments'],
@@ -216,7 +221,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
   {
     kind: 'coordinator',
     label: 'Project coordination',
-    href: '/workspaces/coordinator',
+    href: '/production',
     description: 'Delivery, milestones and project administration',
     title: 'Turn the plan into progress.',
     intro:
@@ -226,8 +231,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
     assigned: ['Project Lead', 'Project Admin'],
     restricted: true,
     links: tools([
-      ['Overview', '/workspaces/coordinator'],
-      ['Manage project', '/workspace'],
+      ['Production & readiness', '/production'],
       ['Projects', '/projects'],
       ['Tasks & milestones', '/tasks'],
       ['Team', '/people'],
@@ -312,7 +316,7 @@ export const managementRoles = ['Super Admin', 'Admin', 'Project Lead'];
 export const workspaceConfig = (kind: string) => {
   const config=WORKSPACES.find((item) => item.kind === kind);
   if (!config || ['listener','admin'].includes(kind)) return config;
-  if (kind === 'artist') return config; // Project production is reached through Projects / Continue project.
+  if (kind === 'artist' || kind === 'coordinator') return config; // Project production is reached through Projects / Continue project.
   return {...config,links:[...config.links,{label:'Production room',href:'/production'}]};
 };
 export function workspaceOptions(
@@ -362,6 +366,8 @@ export function preferredWorkspace(
   options: WorkspaceOption[],
   value?: string | null,
 ): WorkspaceOption {
+  const artist=options.find(item=>item.kind==='artist');
+  if(value==='coordinator' && artist)return artist;
   return (
     options.find((item) => item.kind === value && item.kind !== 'admin') ||
     options.find((item) => !['listener', 'admin'].includes(item.kind)) ||
@@ -375,4 +381,15 @@ export function workspaceHref(href: string, kind: WorkspaceKind): string {
   const url = new URL(href, 'https://fackts.invalid');
   url.searchParams.set('workspace', kind);
   return url.pathname + url.search + url.hash;
+}
+
+// A creator's personal Workspace entry is not a role switch. Artists always land on the approved artist home.
+export function personalWorkspace(options:WorkspaceOption[]):WorkspaceOption {
+ return options.find(item=>item.kind==='artist')||options.find(item=>!['listener','admin'].includes(item.kind))||options[0];
+}
+export function visibleWorkspaceOptions(options:WorkspaceOption[]):WorkspaceOption[]{
+ return options.some(item=>item.kind==='artist')?options.filter(item=>item.kind!=='coordinator'):options;
+}
+export function legacyProjectRoomHref(options:WorkspaceOption[]):string {
+ return options.some(item=>item.kind==='artist')?'/workspaces/artist':options.some(item=>!['listener','admin'].includes(item.kind))?'/production':'/fan';
 }
