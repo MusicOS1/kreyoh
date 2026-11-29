@@ -11,7 +11,7 @@ import PaymentInvoiceForm from "../../../../components/PaymentInvoiceForm";
 import {financeAccountOptions} from "../../../../lib/financeAccountOptions";
 export default async function CentralPayments({searchParams}:{
  searchParams:Promise<{status?:string;created?:string}>}){
- const data=await loadFinanceOfficeData();
+ const data=await loadFinanceOfficeData("payments");
  const {status="all",created}=await searchParams;
  const newInvoice=data.invoices.find((i:any)=>i.public_token===created&&i.status==="open");
  const mode=process.env.PAYSTACK_MODE==="live"?"live":"test";

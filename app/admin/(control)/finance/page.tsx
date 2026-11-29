@@ -6,7 +6,7 @@ import styles from "../../../finance-office/financeUi.module.css";
 
 export default async function FinanceBackOffice(){
  await requireControlRoomPermission("finance");
- const data=await loadFinanceOfficeData();
+ const data=await loadFinanceOfficeData("overview");
  const business=data.books.find((b:any)=>b.slug==="fackts_music_platform");
  const businessReady=Boolean(business&&data.bookDataAvailable);
  const businessActivity=businessReady?data.bookEntries.filter((e:any)=>e.book_id===business!.id):[];

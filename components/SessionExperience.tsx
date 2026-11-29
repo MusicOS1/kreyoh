@@ -16,16 +16,17 @@ export default function SessionExperience({children}:{children:React.ReactNode})
   useEffect(()=>{if(identity&&pathname!=="/"&&!/^\/(auth|login|signup|forgot-password|set-password|api|admin\/login)(\/|$)/.test(pathname))writePreference(`fm-return:${identity.id}`,safeNext(location.pathname+location.search+location.hash));},[pathname,identity]);
   useEffect(()=>{
     if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY){setReady(true);return;}
-    let alive=true,revision=0;
+    let alive=true,revision=0,inFlight=false,queued=false,lastCheck=0,knownUser:string|null|undefined;
     const supabase=createClient(); // SSR cookie storage; SDK owns token refresh and persistence.
-    const check=async()=>{const current=++revision;try{const response=await fetch("/api/session/status",{cache:"no-store"});if(!response.ok)return;const result=await response.json();if(alive&&current===revision){if(!result.identity)clearMemberPreferences();setIdentity(previous=>JSON.stringify(previous)===JSON.stringify(result.identity)?previous:result.identity);setReady(true);}}catch{/* A connection failure must not clear identity or cookies. */}};
-    const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){revision++;setIdentity(null);setReady(true);clearMemberPreferences();window.dispatchEvent(new Event("fm-signed-out"));}else if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED")void check();});
-    const online=()=>{setOffline(false);void check();};
+    const check=async(force=false)=>{if(!alive)return;if(inFlight){if(force)queued=true;return;}if(!force&&Date.now()-lastCheck<30000)return;inFlight=true;const current=++revision;try{const response=await fetch("/api/session/status",{cache:"no-store"});if(!response.ok)return;const result=await response.json();if(alive&&current===revision){knownUser=result.identity?.id||null;if(!result.identity)clearMemberPreferences();setIdentity(previous=>JSON.stringify(previous)===JSON.stringify(result.identity)?previous:result.identity);setReady(true);lastCheck=Date.now();}}catch{/* A connection failure must not clear identity or cookies. */}finally{inFlight=false;if(alive&&queued){queued=false;void check(true);}}};
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){revision++;queued=false;knownUser=null;lastCheck=Date.now();setIdentity(null);setReady(true);clearMemberPreferences();window.dispatchEvent(new Event("fm-signed-out"));}else if(event==="SIGNED_IN"){const next=session?.user.id;if(knownUser!==undefined&&knownUser!==next){revision++;void check(true);}else void check();}else if(event==="TOKEN_REFRESHED")void check();});
+    const online=()=>{setOffline(false);void check(true);};
+    const refresh=()=>void check(true);
     const disconnected=()=>setOffline(true);
     const visible=()=>{if(document.visibilityState==="visible")void check();};
     setOffline(!navigator.onLine);void check();
-    window.addEventListener("fm-identity-refresh",check);window.addEventListener("online",online);window.addEventListener("offline",disconnected);document.addEventListener("visibilitychange",visible);
-    return()=>{alive=false;subscription.unsubscribe();window.removeEventListener("fm-identity-refresh",check);window.removeEventListener("online",online);window.removeEventListener("offline",disconnected);document.removeEventListener("visibilitychange",visible);};
+    window.addEventListener("fm-identity-refresh",refresh);window.addEventListener("online",online);window.addEventListener("offline",disconnected);document.addEventListener("visibilitychange",visible);
+    return()=>{alive=false;subscription.unsubscribe();window.removeEventListener("fm-identity-refresh",refresh);window.removeEventListener("online",online);window.removeEventListener("offline",disconnected);document.removeEventListener("visibilitychange",visible);};
   },[]);
   return <SessionContext.Provider value={{identity,ready}}>{offline&&<div className="connection-notice" role="status">You’re offline. Reconnect to load music and save changes.</div>}{children}</SessionContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import Link from "../ProjectNavigationLink";
+import {Suspense} from "react";
 import {loadArtistInsights} from "../../lib/artistInsights";
 import type {DashboardRow} from "../../lib/workspaceDashboard";
 import ArtistHeroGallery from "./ArtistHeroGallery";
@@ -28,30 +29,12 @@ function validImages(profile:any,avatar?:string|null):string[]{
    try{return new URL(url).protocol==="https:";}catch{return false;}
  }))].slice(0,5);
 }
-export default async function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,projectOverview,recent,recentUnavailable,insightDays=30,insightsOpen=false}:Props){
- const insights=await loadArtistInsights(insightDays);
+export default function ArtistHomePremium({identity,profile,project,availableProjects,hasProjects,canCreateTrack,canScheduleSession,canUploadBeat,projectOverview,recent,recentUnavailable,insightDays=30,insightsOpen=false}:Props){
  const artistName=profile?.stage_name||profile?.nickname||profile?.full_name||identity.name||"Artist";
  const hasCurrentProject=Boolean(project);
  const projectName=project?.name||(hasProjects?"Choose a project":"Your music starts here");
  const projectSummary=project?.next_action||(project?"Your music, collaborators and production progress.":hasProjects?"Select a project to continue creating.":"Add your photos, start a project and make your first recording.");
  const projectHref=project?"/tracks#project-player":hasProjects?"/projects":"/projects?new=1#start-project";
- const hasPublished=Boolean(insights.releases&&insights.releases>0);
- const hasPlays=Boolean(insights.plays&&insights.plays>0);
- const metricCards=[
-   {label:"Published releases",value:format(insights.releases),sub:"Currently live",icon:"♫"},
-   {label:"Total plays",value:format(insights.totalPlays),sub:"All-time qualified plays",icon:"▶"},
-   {label:"Total comments",value:format(insights.totalComments),sub:"All-time on published songs",icon:"✎"},
-   {label:"Qualified plays",value:format(insights.plays),sub:"Last "+insightDays+" days",icon:"▶"},
-   {label:"Unique listeners",value:format(insights.listeners),sub:"Distinct identifiable listeners",icon:"◉"},
-   {label:"Followers",value:format(insights.followers),sub:"Currently following",icon:"♧"},
-   {label:"New followers",value:format(insights.newFollowers),sub:"Last "+insightDays+" days",icon:"+"},
-   {label:"Likes",value:format(insights.likes),sub:"On your published songs",icon:"♥"},
-   {label:"Comments",value:format(insights.comments),sub:"Last "+insightDays+" days",icon:"✎"},
- ];
- const max=Math.max(1,...(insights.days||[]).map(d=>d.plays));
- const points=(insights.days||[]).map((d,i)=>String(14+i*541/Math.max(1,(insights.days?.length||1)-1))+","+String(140-(d.plays/max)*110)).join(" ");
- const startLabel=insights.days?.[0]?.day.slice(5)||"";
- const endLabel=insights.days?.at(-1)?.day.slice(5)||"";
  return <main className={styles.page}>
    <h1 className={styles.visuallyHidden}>Artist home</h1>
    <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
@@ -104,7 +87,31 @@ export default async function ArtistHomePremium({identity,profile,project,availa
    </section>}
    <details id="your-insights" className={styles.insightsDisclosure} open={insightsOpen}>
      <summary className={styles.insightsSummary}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>⌄</span></summary>
-     <section className={styles.insights} aria-label="Your artist insights">
+     <Suspense fallback={<p role="status" className={styles.trackingNote}>Loading verified artist insights…</p>}><ArtistInsightsContent insightDays={insightDays} hasProjects={hasProjects} projectHref={projectHref}/></Suspense>
+   </details>
+ </main>;
+}
+
+async function ArtistInsightsContent({insightDays,hasProjects,projectHref}:{insightDays:7|30|90;hasProjects:boolean;projectHref:string}){
+ const insights=await loadArtistInsights(insightDays);
+ const hasPublished=Boolean(insights.releases&&insights.releases>0);
+ const hasPlays=Boolean(insights.plays&&insights.plays>0);
+ const metricCards=[
+   {label:"Published releases",value:format(insights.releases),sub:"Currently live",icon:"♫"},
+   {label:"Total plays",value:format(insights.totalPlays),sub:"All-time qualified plays",icon:"▶"},
+   {label:"Total comments",value:format(insights.totalComments),sub:"All-time on published songs",icon:"✎"},
+   {label:"Qualified plays",value:format(insights.plays),sub:"Last "+insightDays+" days",icon:"▶"},
+   {label:"Unique listeners",value:format(insights.listeners),sub:"Distinct identifiable listeners",icon:"◉"},
+   {label:"Followers",value:format(insights.followers),sub:"Currently following",icon:"♧"},
+   {label:"New followers",value:format(insights.newFollowers),sub:"Last "+insightDays+" days",icon:"+"},
+   {label:"Likes",value:format(insights.likes),sub:"On your published songs",icon:"♥"},
+   {label:"Comments",value:format(insights.comments),sub:"Last "+insightDays+" days",icon:"✎"},
+ ];
+ const max=Math.max(1,...(insights.days||[]).map(d=>d.plays));
+ const points=(insights.days||[]).map((d,i)=>String(14+i*541/Math.max(1,(insights.days?.length||1)-1))+","+String(140-(d.plays/max)*110)).join(" ");
+ const startLabel=insights.days?.[0]?.day.slice(5)||"";
+ const endLabel=insights.days?.at(-1)?.day.slice(5)||"";
+ return <section className={styles.insights} aria-label="Your artist insights">
      <header className={styles.sectionHeading}>
        <div><p>Real performance and audience activity on FACKTS Music.</p></div>
        <nav className={styles.periodFilter} aria-label="Artist insights date range">
@@ -151,7 +158,5 @@ export default async function ArtistHomePremium({identity,profile,project,availa
        </section>
      </div>
      <p className={styles.trackingNote}>Plays count qualifying listens: 30 seconds for songs over a minute, or at least half for shorter recordings. Listeners are distinct identifiable listeners, not total plays. New followers means accounts following you whose follow was last saved in this period. All dates use UTC. Profile visits, profile clicks and paid subscribers are not yet tracked as artist statistics. Membership dues and project invoices are not artist earnings; payouts and revenue shares remain unreported until an approved allocation exists.</p>
-   </section>
-   </details>
- </main>;
+   </section>;
 }

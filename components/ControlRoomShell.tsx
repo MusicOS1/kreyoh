@@ -76,13 +76,13 @@ export default function ControlRoomShell({
           {navigation
             .filter((item) => item.group === group && can(item.permission))
             .map((item) => (
-              <Link key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""}>
+              <Link prefetch={false} key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""}>
                 {item.label}
               </Link>
             ))}
         </div>
       ))}
-      <Link href="/workspace" className="control-open-platform">Open FACKTS Music ↗</Link>
+      <Link prefetch={false} href="/workspace" className="control-open-platform">Open FACKTS Music ↗</Link>
       <div className="control-sidebar-note">
         <span>PRIVATE</span>
         <p>Server-authorised management access for the whole music system.</p>
@@ -107,11 +107,11 @@ export default function ControlRoomShell({
       </div>
 
       <nav className="control-mobile-bottom-nav" aria-label="Control Room primary navigation">
-        <Link className={isActive("/admin") ? "active" : ""} href="/admin">Overview</Link>
-        {can("people") && <Link className={isActive("/admin/users") ? "active" : ""} href="/admin/users">People</Link>}
-        {can("finance") && <Link className={isActive("/finance-office") ? "active" : ""} href="/finance-office">Finance</Link>}
-        {can("commercial") && <Link className={isActive("/admin/sales") ? "active" : ""} href="/admin/sales">Sales</Link>}
-        {can("music") && <Link className={isActive("/admin/operations") ? "active" : ""} href="/admin/operations">Operations</Link>}
+        <Link prefetch={false} className={isActive("/admin") ? "active" : ""} href="/admin">Overview</Link>
+        {can("people") && <Link prefetch={false} className={isActive("/admin/users") ? "active" : ""} href="/admin/users">People</Link>}
+        {can("finance") && <Link prefetch={false} className={isActive("/finance-office") ? "active" : ""} href="/finance-office">Finance</Link>}
+        {can("commercial") && <Link prefetch={false} className={isActive("/admin/sales") ? "active" : ""} href="/admin/sales">Sales</Link>}
+        {can("music") && <Link prefetch={false} className={isActive("/admin/operations") ? "active" : ""} href="/admin/operations">Operations</Link>}
         <button type="button" onClick={() => setMobileOpen(true)}>More</button>
       </nav>
     </div>

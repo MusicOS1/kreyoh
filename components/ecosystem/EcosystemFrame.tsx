@@ -96,6 +96,7 @@ export default function EcosystemFrame({
       <nav aria-label="Workspace navigation" className={styles.links}>
         {navigationLinks.map((link, index) => (
           <Link
+            prefetch={false}
             key={link.label}
             href={workspaceHref(link.href, active)}
             aria-current={matches(link.href) ? 'page' : undefined}
@@ -130,26 +131,26 @@ export default function EcosystemFrame({
         {active === 'artist' ? (
           <details className={styles.moreTools}>
             <summary>More artist tools</summary>
-            <Link href="/people">Collaborators</Link>
-            <Link href="/releases">Prepare project release</Link>
-            <Link href="/professional-record">Professional record</Link>
-            <Link href="/opportunities">Opportunities</Link>
-            <Link href="/messages">Messages</Link>
-            <Link href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
-            <Link href="/professional-onboarding">Verification</Link>
-            <Link href="/help">Help</Link>
+            <Link prefetch={false} href="/people">Collaborators</Link>
+            <Link prefetch={false} href="/releases">Prepare project release</Link>
+            <Link prefetch={false} href="/professional-record">Professional record</Link>
+            <Link prefetch={false} href="/opportunities">Opportunities</Link>
+            <Link prefetch={false} href="/messages">Messages</Link>
+            <Link prefetch={false} href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
+            <Link prefetch={false} href="/professional-onboarding">Verification</Link>
+            <Link prefetch={false} href="/help">Help</Link>
           </details>
         ) : (
           <>
-            <Link href="/messages">Messages</Link>
-            <Link href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
-            <Link href="/professional-record">My professional record</Link>
-            <Link href="/professional-onboarding">Professional onboarding</Link>
-            <Link href="/help">Help & guidance</Link>
+            <Link prefetch={false} href="/messages">Messages</Link>
+            <Link prefetch={false} href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
+            <Link prefetch={false} href="/professional-record">My professional record</Link>
+            <Link prefetch={false} href="/professional-onboarding">Professional onboarding</Link>
+            <Link prefetch={false} href="/help">Help & guidance</Link>
           </>
         )}
       </div>
-      <Link href="/fan" className={styles.listen}>
+      <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>
     </>
@@ -217,6 +218,7 @@ export default function EcosystemFrame({
       <nav className={styles.bottom} aria-label="Mobile primary navigation">
         {bottom.map((item, index) => (
           <Link
+            prefetch={false}
             key={item.label}
             href={workspaceHref(item.href, active)}
             aria-current={matches(item.href) ? 'page' : undefined}

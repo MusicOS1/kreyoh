@@ -12,7 +12,11 @@ test('artist sees all authorised projects, while tracks remain scoped to current
  assert.match(dash,/availableProjects:.*permittedIds.includes/);
  assert.match(nav,/action=\{selectProject\}/);
  assert.match(nav,/overviewPeriod\?`\/workspaces\/artist\?period=\$\{overviewPeriod\}`:"\/tracks"/);
- assert.match(action,/\.eq\("user_id", user\.id\)\.eq\("project_id", projectId\)\.eq\("status", "active"\)/);
+ assert.match(action,/activeProjects\.some\(\(project:any\)=>project\.id===projectId\)/);
+ const workspace=read('lib/workspace.ts');
+ assert.match(workspace,/from\("project_members"\)[\s\S]*?\.eq\("user_id", user\.id\)[\s\S]*?\.eq\("status", "active"\)/);
+ assert.match(workspace,/activeProjects = activeMemberships\.map/);
+ assert.match(workspace,/activeMemberships = .*membershipRows.*\.filter/);
  assert.match(dash,/const projectIds = selectedId && permittedIds.includes\(selectedId\)/);
 });
 test('project player persists independently and no other project audio is queried',()=>{
@@ -34,4 +38,14 @@ test('modified TypeScript and TSX parse',()=>{
  const ast=ts.createSourceFile(path,read(path),ts.ScriptTarget.Latest,true,path.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
  assert.deepEqual(ast.parseDiagnostics,[],path);
  }
+});
+
+test('project switching rejects unauthorised projects before changing context',async()=>{
+ const code=ts.transpileModule(read('app/projects/actions.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const writes=[],destinations=[],exports={};
+ new Function('require','exports',code)(name=>name==='next/headers'?{cookies:async()=>({set:(...args)=>writes.push(args)})}:name==='next/navigation'?{redirect:path=>{destinations.push(path);}}:name==='../../lib/workspace'?{getWorkspace:async()=>({activeProjects:[{id:'allowed'}]})}:name==='../../lib/navigation'?{safeNext:()=>'/workspaces/artist'}:name==='next/cache'?{revalidatePath:()=>{throw Error('Unexpected full invalidation')}}:{},exports);
+ const denied=new FormData();denied.set('project_id','not-allowed');
+ await assert.rejects(exports.selectProject(denied),/do not have access/);assert.equal(writes.length,0);
+ const allowed=new FormData();allowed.set('project_id','allowed');await exports.selectProject(allowed);
+ assert.equal(writes.length,1);assert.equal(writes[0][0],'fackts_project_id');assert.equal(writes[0][1],'allowed');assert.deepEqual(destinations,['/workspaces/artist']);
 });

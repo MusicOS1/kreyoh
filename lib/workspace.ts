@@ -4,25 +4,25 @@ import { headers } from "next/headers";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { createClient } from "./supabase/server";
+import { verifiedSession } from "./verifiedSession";
 import { createAdminClient } from "./supabase/admin";
 
 const first = <T,>(value: T | T[] | null | undefined): T | null => Array.isArray(value) ? value[0] ?? null : value ?? null;
 
 async function loadWorkspace() {
-  const supabase = await createClient();
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {supabase,data:{user},error:userError}=await verifiedSession();
   if (isTransientAuthError(userError)) throw new Error("Your connection was interrupted. Please try again; you have not been signed out.");
   if (userError || !user) redirect(`/login?next=${encodeURIComponent(safeNext((await headers()).get("x-fackts-path")))}`);
 
   const admin = createAdminClient();
-  const [profileResult, membershipResult] = await Promise.all([
+  const [profileResult, membershipResult,cookieStore] = await Promise.all([
     admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     admin.from("project_members")
       .select("id, project_id, user_id, status, joined_at, projects(*), member_roles(roles(name))")
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("joined_at", { ascending: true }),
+    cookies(),
   ]);
 
   if (profileResult.error || membershipResult.error) throw new Error("Your workspace could not be loaded. Please try again.");
@@ -42,7 +42,6 @@ async function loadWorkspace() {
 
   const activeMemberships = (membershipRows || []).filter((row: any) => first(row.projects));
   const activeProjects = activeMemberships.map((row: any) => first(row.projects));
-  const cookieStore = await cookies();
   const requestedProjectId = cookieStore.get("fackts_project_id")?.value;
   const selected = activeMemberships.find((row: any) => row.project_id === requestedProjectId) || activeMemberships[0] || null;
   const membership = selected ? { id: selected.id, project_id: selected.project_id, user_id: selected.user_id, status: selected.status, joined_at: selected.joined_at } : null;
@@ -52,12 +51,8 @@ async function loadWorkspace() {
   let legacyInvitation = null;
 
   if (membership) {
-    const { data: roleRows } = await admin
-      .from("member_roles")
-      .select("roles(name)")
-      .eq("project_member_id", membership.id);
-
-    roles = (roleRows ?? []).map((row: any) => first(row.roles)?.name).filter(Boolean);
+    // Reuse roles already selected in the active membership query.
+    roles = (selected.member_roles || []).map((row:any)=>first(row.roles)?.name).filter(Boolean);
   } else {
     const { data } = await admin.from("project_members")
       .select("id, project_id, user_id, status, joined_at, projects(id,code,name)")
