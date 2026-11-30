@@ -16,7 +16,8 @@ export async function campaignDirectory(){
  const byId=new Map((prefs.data||[]).map(p=>[p.user_id,p]));
  const people=(profiles.data||[]).map(p=>{
   const email=normalizeEmail(String(p.email||""));const pref=byId.get(p.id);
-  return {id:String(p.id),name:String(p.stage_name||p.full_name||"Member"),email,types:Array.isArray(p.creator_types)?p.creator_types as string[]:[],eligible:validEmail(email)&&p.account_status==="active"&&pref?.opted_in===true&&normalizeEmail(pref.email)===email,token:pref?.unsubscribe_token as string|undefined};
+  const eligibilityReason=!validEmail(email)?"Missing or invalid email":p.account_status!=="active"?"Account not active":prefs.error?"Email permissions not configured":!pref?"Email permission not recorded":normalizeEmail(pref.email)!==email?"Email permission needs reconfirmation":!pref.opted_in?"Opted out of campaign emails":!pref.unsubscribe_token?"Email permission setup incomplete":"Ready to email";
+  return {id:String(p.id),name:String(p.stage_name||p.full_name||"Member"),email,types:Array.isArray(p.creator_types)?p.creator_types as string[]:[],eligible:eligibilityReason==="Ready to email",eligibilityReason,token:pref?.unsubscribe_token as string|undefined};
  });
  return {people,ready:!prefs.error};
 }
