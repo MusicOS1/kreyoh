@@ -18,6 +18,7 @@ const navigation = [
   { label: "Catalogue attribution", href: "/admin/catalogue", group: "Operations", permission: "music" },
   { label: "Studio sessions", href: "/admin/studio-sessions", group: "Operations", permission: "sessions" },
   { label: "Overview", href: "/admin", group: "Command", permission: "overview" },
+  { label: "Email campaigns", href: "/admin/email-campaigns", group: "Management", permission: "all" },
   { label: "People & access", href: "/admin/users", group: "Management", permission: "people" },
   { label: "Platform administrators", href: "/admin/administrators", group: "Management", permission: "people" },
   { label: "Professional applications", href: "/admin/professional-applications", group: "Management", permission: "people" },
