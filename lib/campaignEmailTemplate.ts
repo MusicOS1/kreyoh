@@ -1,6 +1,6 @@
 // Shared by the Control Room preview and Resend delivery. No secrets or client dependencies.
 const origin = "https://music.facktsafrica.co.ke";
-const escape = (value: string) => value.replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char] || char));
+const escape = (value: string) => value.replace(/[&<>"']/g, char => (({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[char] || char));
 export function safeCampaignLink(value: string) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
 }
