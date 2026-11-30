@@ -14,10 +14,12 @@ export async function campaignDirectory(){
  ]);
  if(profiles.error) throw new Error("Account directory unavailable.");
  const byId=new Map((prefs.data||[]).map(p=>[p.user_id,p]));
+ const suppressedEmails=new Set((prefs.data||[]).filter(p=>p.opted_in===false).map(p=>normalizeEmail(p.email)));
  const people=(profiles.data||[]).map(p=>{
   const email=normalizeEmail(String(p.email||""));const pref=byId.get(p.id);
-  const eligibilityReason=!validEmail(email)?"Missing or invalid email":p.account_status!=="active"?"Account not active":prefs.error?"Email permissions not configured":!pref?"Email permission not recorded":normalizeEmail(pref.email)!==email?"Email permission needs reconfirmation":!pref.opted_in?"Opted out of campaign emails":!pref.unsubscribe_token?"Email permission setup incomplete":"Ready to email";
-  return {id:String(p.id),name:String(p.stage_name||p.full_name||"Member"),email,types:Array.isArray(p.creator_types)?p.creator_types as string[]:[],eligible:eligibilityReason==="Ready to email",eligibilityReason,token:pref?.unsubscribe_token as string|undefined};
+  const eligibilityReason=!validEmail(email)?"Missing or invalid email":p.account_status!=="active"?"Account not active":prefs.error?"Email permissions not configured":suppressedEmails.has(email)?"Opted out of campaign emails":!pref||pref.opted_in===null?"Email permission not recorded":normalizeEmail(pref.email)!==email?"Email permission needs reconfirmation":!pref.opted_in?"Opted out of campaign emails":!pref.unsubscribe_token?"Email permission setup incomplete":"Ready to email";
+  const feedbackReason=!validEmail(email)?"Missing or invalid email":p.account_status!=="active"?"Account not active":prefs.error?"Email permissions not configured":suppressedEmails.has(email)||pref?.opted_in===false?"Opted out of campaign emails":pref&&normalizeEmail(pref.email)!==email?"Email permission needs reconfirmation":"Ready for platform feedback";
+  return {feedbackEligible:feedbackReason==="Ready for platform feedback",feedbackReason,id:String(p.id),name:String(p.stage_name||p.full_name||"Member"),email,types:Array.isArray(p.creator_types)?p.creator_types as string[]:[],eligible:eligibilityReason==="Ready to email",eligibilityReason,token:pref?.unsubscribe_token as string|undefined};
  });
  return {people,ready:!prefs.error};
 }
