@@ -7,7 +7,7 @@ export async function productionUploadRequest(body:Record<string,unknown>):Promi
 // Blob.slice bounds working memory to one 16 MiB part. Parts already observed by R2 are skipped.
 export async function transferProductionFile(file:File,id:string,onProgress:(value:number)=>void,signal:AbortSignal) {
  const state=await productionUploadRequest({action:'status',id});
- if(state.completed)return state;
+ if(state.completed){onProgress(100);return state;}
  let relay=Boolean(state.relayRequired);
  if(!state.transferComplete){
   const uploaded=new Set((state.parts||[]).map(p=>p.number));
@@ -38,7 +38,7 @@ export async function transferProductionFile(file:File,id:string,onProgress:(val
   }
  }
  signal.throwIfAborted();
- const result=await productionUploadRequest({action:'complete',id,relay});onProgress(100);return result;
+ const result=await productionUploadRequest({action:'complete',id,relay});if(!result.completed)throw Error('Storage registration has not been confirmed. Resume this recording.');onProgress(100);return result;
 }
 function uploadPart(url:string,blob:Blob,type:string,progress:(loaded:number)=>void,signal:AbortSignal):Promise<void> {
  return new Promise((resolve,reject)=>{

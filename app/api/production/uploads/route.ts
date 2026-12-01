@@ -46,14 +46,15 @@ export async function POST(request:Request) {
   if(input.action!=='abort'&&new Date(u.expires_at).getTime()<Date.now())return Response.json({error:'This transfer expired. Start again on the existing track.',code:'TRANSFER_EXPIRED'},{status:409,headers});
   if(input.action==='abort') {
    if(u.upload_id)await abortR2Multipart(u.storage_key,u.upload_id).catch(error=>{if(!r2Missing(error))throw error;});
-   const {error}=await admin.from('production_uploads').update({status:'aborted'}).eq('id',u.id).eq('user_id',user.id);if(error)throw new Error(error.message);
+   const {error}=await admin.from('production_uploads').update({status:'aborted'}).eq('id',u.id).eq('user_id',user.id).eq('status','uploading');if(error)throw new Error(error.message);
+   await clearProductionRelay(u.storage_key,Number(u.byte_size),PRODUCTION_RELAY_CHUNK_SIZE).catch(()=>console.warn('production-relay-cleanup-failed'));
    return Response.json({ok:true},{headers});
   }
   if(input.action==='status') {
    let parts;try{parts=await listR2Parts(u.storage_key,u.upload_id);}catch(error){
     console.warn('production-upload-list-parts',error instanceof Error?error.name:'unknown');
     const object=await probeProductionObject(u.final_key);
-    if(object)return verifiedRegistration(admin,project,user,u,object);
+    if(object)return await verifiedRegistration(admin,project,user,u,object);
     if(r2Missing(error)){
       // A confirmed missing multipart session can be renewed without creating a track.
       const renewed=await startR2Multipart(u.storage_key,u.mime_type);
@@ -75,7 +76,7 @@ export async function POST(request:Request) {
   }
   if(input.action==='relay-part'){
    const part=Number(input.part),size=Number(u.byte_size);if(!Number.isSafeInteger(part)||part<1||part>partCount(size))throw Error('Invalid upload part.');
-   const existing=await probeProductionObject(u.final_key);if(existing)return verifiedRegistration(admin,project,user,u,existing);
+   const existing=await probeProductionObject(u.final_key);if(existing)return await verifiedRegistration(admin,project,user,u,existing);
    const observed=await assembleProductionRelayPart(u.storage_key,u.upload_id,part,size,PRODUCTION_PART_SIZE,PRODUCTION_RELAY_CHUNK_SIZE);
    if(partCount(size)===1){
     // No ListParts dependency for the common single-part phone upload.
