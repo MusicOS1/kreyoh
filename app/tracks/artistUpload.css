@@ -35,3 +35,17 @@
  .artist-wizard-controls button:only-child{grid-column:1/-1}
  .artist-wizard-controls button{width:100%}
 }
+
+/* Isolate this wizard from older global two-column credit rules. */
+.artist-track-wizard .track-credit-row > label{grid-column:auto;grid-row:auto;position:static;float:none;width:100%;max-width:100%;box-sizing:border-box}
+.artist-track-wizard .track-credit-row > label > select{grid-column:1;grid-row:auto;position:static;width:100%;max-width:100%;min-width:0}
+.artist-track-wizard .track-credit-row > button{grid-column:auto;grid-row:auto;position:static;inset:auto;transform:none;align-self:end}
+@media(max-width:760px){
+ .artist-track-wizard .track-credit-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto auto!important;grid-auto-flow:row!important;gap:12px!important;align-items:start!important}
+ .artist-track-wizard .track-credit-row > span{grid-column:1!important;grid-row:1!important}
+ .artist-track-wizard .track-credit-row > .intake-contributor{grid-column:1!important;grid-row:2!important}
+ .artist-track-wizard .track-credit-row > .intake-role{grid-column:1!important;grid-row:3!important}
+ .artist-track-wizard .track-credit-row > label{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:6px!important;position:static!important;min-height:0!important;height:auto!important}
+ .artist-track-wizard .track-credit-row > label > select{grid-column:1!important;grid-row:2!important;position:static!important;min-height:48px!important;height:auto!important;inset:auto!important;transform:none!important}
+ .artist-track-wizard .track-credit-row > .intake-remove{grid-column:1!important;grid-row:4!important;position:static!important;margin:2px 0 0!important;width:100%!important;min-height:44px!important}
+}
