@@ -1,11 +1,11 @@
 import{test}from'node:test';import assert from'node:assert/strict';import ts from'typescript';import{readFileSync}from'node:fs';
 const load=(path,deps={})=>{const out={};new Function('require','exports',ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>deps[name]||{},out);return out;};
 const policy=load('lib/productionPolicy.ts');
-function fixture({actor='engineer',member=true,roles=['Engineer'],parts=[{PartNumber:1,Size:16*1024**2,ETag:'part1'},{PartNumber:2,Size:1024,ETag:'part2'}],head=false}={}){
+function fixture({actor='engineer',member=true,roles=['Engineer'],parts=[{PartNumber:1,Size:16*1024**2,ETag:'part1'},{PartNumber:2,Size:1024,ETag:'part2'}],head=false,listError=null}={}){
  const ledger=[],writes=[],storage=[];let objectExists=head;
  const admin={from(table){const filters=[];const q={select(){return q},eq(k,v){filters.push([k,v]);return q},async maybeSingle(){if(table==='tracks')return{data:filters.some(([k,v])=>k==='id'&&v==='foreign')?null:{id:'track'},error:null};return{data:ledger.find(r=>filters.every(([k,v])=>r[k]===v))||null,error:null}},async insert(row){ledger.push({...row,status:'uploading',expires_at:new Date(Date.now()+86400000).toISOString()});return{error:null}},update(row){q.then=resolve=>{const target=ledger.find(r=>filters.every(([k,v])=>r[k]===v));if(target)Object.assign(target,row);resolve({error:null});};return q}};return q;},async rpc(name,args){writes.push({name,args});return{data:{asset_id:'saved'},error:null}}};
  const access=load('lib/productionAccess.ts',{'./workspace':{getWorkspace:async()=>({admin,user:{id:actor},project:{id:'project'},membership:member?{}:null,roles}),hasAnyRole:(roles,allowed)=>roles.some(r=>allowed.includes(r))},'./productionPolicy':policy});
- const r2={async startR2Multipart(){storage.push('start');return 'multipart'},async signR2Part(){storage.push('sign');return 'https://storage.test/part'},async listR2Parts(){return parts},async abortR2Multipart(){storage.push('abort')},async assertR2ObjectAccess(){if(!objectExists)throw Error('not uploaded');return{ContentLength:16*1024**2+1024,ContentType:'audio/wav',ETag:'server-etag'}},async finishR2Multipart(){objectExists=true;storage.push('complete')}};
+ const r2={async startR2Multipart(){storage.push('start');return 'multipart'},async signR2Part(){storage.push('sign');return 'https://storage.test/part'},async listR2Parts(){if(listError)throw listError;return parts},async probeProductionObject(){return objectExists?{ContentLength:16*1024**2+1024,ContentType:'audio/wav',ETag:'server-etag'}:null},r2Missing(error){return error.name==='NoSuchUpload'},async putProductionRelayChunk(){storage.push('relay-chunk')},async assembleProductionRelayPart(_key,_id,part){storage.push('relay-part');return {PartNumber:part,ETag:'relay-etag'}},async clearProductionRelay(){storage.push('relay-cleanup')},async abortR2Multipart(){storage.push('abort')},async assertR2ObjectAccess(){if(!objectExists)throw Error('not uploaded');return{ContentLength:16*1024**2+1024,ContentType:'audio/wav',ETag:'server-etag'}},async finishR2Multipart(){objectExists=true;storage.push('complete')}};
  const route=load('app/api/production/uploads/route.ts',{'../../../../lib/productionAccess':access,'../../../../lib/productionPolicy':policy,'../../../../lib/r2':r2});
  const request=async(body,origin='https://music.test')=>{const response=await route.POST(new Request('https://music.test/api/production/uploads',{method:'POST',headers:{Origin:origin,Host:'music.test','Content-Type':'application/json'},body:JSON.stringify(body)}));return{status:response.status,data:await response.json()};};
  return{ledger,writes,storage,request};
@@ -25,4 +25,15 @@ test('multipart endpoint binds upload to account/project and accepts only exact 
 test('a lost multipart-completion response recovers from verified HEAD without reupload; abort touches only owned transfer',async()=>{
  const f=fixture({head:true});const p=await f.request(start);assert.equal((await f.request({action:'complete',id:p.data.id})).status,200);assert.equal(f.storage.includes('complete'),false);
  const a=fixture();const prepared=await a.request(start);assert.equal((await a.request({action:'abort',id:prepared.data.id})).status,200);assert.equal(a.ledger[0].status,'aborted');assert.equal((await a.request({action:'part',id:prepared.data.id,part:1})).status,400);
+});
+
+test('storage status error never falsely reports a missing audio file',async()=>{
+ const f=fixture({listError:new Error('AccessDenied')});
+ const started=await f.request({...start,size:9727751,name:'song.mp3',type:'audio/mpeg',kind:'demo'});
+ const status=await f.request({action:'status',id:started.data.id});
+ assert.equal(status.status,200);assert.equal(status.data.relayRequired,true);assert.equal(f.writes.length,0);
+});
+test('a completed object is recovered even when multipart status is unavailable',async()=>{
+ const f=fixture({listError:new Error('AccessDenied'),head:true});const started=await f.request(start);
+ const status=await f.request({action:'status',id:started.data.id});assert.equal(status.status,200);assert.equal(status.data.completed,true);assert.equal(f.writes.length,1);assert.equal(f.storage.includes('complete'),false);
 });

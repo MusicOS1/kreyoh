@@ -246,7 +246,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Promi
           {canManageVoting && !votingRound && <form action={updateTrackVotingRound} className="track-round-controls"><span>No voting round</span><button className="primary" name="intent" value="start_new">Start voting round</button></form>}
           {tracksError||assetsResult.error?<p role="alert">Project audio is temporarily unavailable. Your recordings remain saved; please retry.</p>:
           playlist.length?<TrackPlaylist storageKey={`fackts-project-playlists:${user.id}:${project.id}`} persistenceKey={`fackts-project-player:${user.id}:${project.id}`} tracks={playlist as any} itemLabel="audio versions" votingOpen={votingRound?.status === "open"} resultsVisible={displayVotingStats} showDetailedStats={canViewPrivateVotingStats} />:
-          <div className="project-listening-empty" role="status"><strong>No playable recordings in {project.name} yet.</strong><p>{search?"No audio matches this search. Clear it to see all project tracks.":tracks.length?"Tracks exist, but no playable audio versions are currently available. Check the files on each track below.":"This project has no tracks yet. Music from other projects will not appear here."}</p>{canCreate&&!search&&<Link href="/tracks?upload=1#upload-track">Add a private recording →</Link>}</div>}
+          <div className="project-listening-empty" role="status"><strong>No playable recordings in {project.name} yet.</strong><p>{search?"No audio matches this search. Clear it to see all project tracks.":tracks.length?"Tracks exist, but no playable audio versions are currently available. Check the files on each track below.":"This project has no tracks yet. Music from other projects will not appear here."}</p>{canDevelop&&!search&&tracks.length>0?<Link href="#project-tracks">Resume audio on an existing track →</Link>:canCreate&&!search&&<Link href="/tracks?upload=1#upload-track">Add a private recording →</Link>}</div>}
         </section>
 
         {canCreate && (
@@ -305,7 +305,7 @@ export default async function TracksPage({ searchParams }: { searchParams: Promi
                   </span>
                 </div>
 
-                <span className="track-expand-label">{track.assets.length} files <b aria-hidden="true">⌄</b></span>
+                <span className="track-expand-label">{!track.assets.some((asset:any)=>asset.mime_type?.startsWith("audio/"))?"Audio not attached · Open to upload/resume":`${track.assets.length} files`} <b aria-hidden="true">⌄</b></span>
                 </summary>
                 <div className="compact-track-body"><Link href={`/track-records/${track.id}`} className="secondary-button-inline">Open song details →</Link>
                 <div className="contributor-row">

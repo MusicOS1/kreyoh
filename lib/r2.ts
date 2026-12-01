@@ -332,3 +332,26 @@ export async function listReleaseRelayChunks(target:string,size:number):Promise<
  }
  return [...found].sort((a,b)=>a-b);
 }
+
+/** A missing object is different from a denied or interrupted storage request. */
+export function r2Missing(error:unknown){const e=error as {name?:string;Code?:string;$metadata?:{httpStatusCode?:number}};return !!e&&(['NoSuchUpload','NoSuchKey','NotFound'].includes(e.name||e.Code||'')||e.$metadata?.httpStatusCode===404);}
+export async function probeProductionObject(key:string){
+ const config=readR2Config();try{return await createR2Client(config,true).send(new HeadObjectCommand({Bucket:config.bucket,Key:key}));}catch(error){if(r2Missing(error))return null;throw error;}
+}
+const productionRelayKey=(key:string,index:number)=>key+'.production-relay/'+String(index).padStart(5,'0');
+export async function putProductionRelayChunk(key:string,index:number,bytes:Uint8Array){
+ const config=readR2Config();await createR2Client(config,true).send(new PutObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index),Body:Buffer.from(bytes),ContentLength:bytes.byteLength,ContentType:'application/octet-stream'}));
+}
+export async function assembleProductionRelayPart(key:string,uploadId:string,part:number,size:number,partSize:number,chunkSize:number){
+ const {UploadPartCommand}=await import('@aws-sdk/client-s3');const config=readR2Config(),client=createR2Client(config,true);
+ const offset=(part-1)*partSize,end=Math.min(size,offset+partSize);const buffers:Buffer[]=[];
+ for(let start=offset;start<end;start+=chunkSize){const index=start/chunkSize,expected=Math.min(chunkSize,end-start);const response=await client.send(new GetObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index)}));const bytes=await response.Body?.transformToByteArray();if(!bytes||bytes.byteLength!==expected)throw Error('A saved upload chunk is missing. Resume the same file.');buffers.push(Buffer.from(bytes));}
+ const body=Buffer.concat(buffers);if(body.length!==end-offset)throw Error('Incomplete upload part.');
+ const result=await client.send(new UploadPartCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumber:part,Body:body,ContentLength:body.length}));
+ if(!result.ETag)throw Error('Storage did not acknowledge the upload part.');
+ return {PartNumber:part,ETag:result.ETag};
+}
+export async function clearProductionRelay(key:string,size:number,chunkSize:number){
+ const {DeleteObjectsCommand}=await import('@aws-sdk/client-s3');const config=readR2Config(),client=createR2Client(config,true);const count=Math.ceil(size/chunkSize);
+ for(let i=0;i<count;i+=1000){await client.send(new DeleteObjectsCommand({Bucket:config.bucket,Delete:{Objects:Array.from({length:Math.min(1000,count-i)},(_,j)=>({Key:productionRelayKey(key,i+j)})),Quiet:true}}));}
+}

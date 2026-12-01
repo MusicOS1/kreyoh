@@ -20,10 +20,14 @@ export default function TrackUploadForm({trackId}:{trackId:string}) {
    const signature=JSON.stringify([file.name,file.size,file.lastModified,kind,String(data.get('version_note')||'')]);
    let saved:{id:string;signature:string}|null=null;
    try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
-   if(saved&&saved.signature!==signature)throw new Error('Another transfer is saved for this track. Reselect its original file and settings to resume, or discard it first.');
+   if(saved&&saved.signature!==signature)throw new Error('A transfer is saved for this track. Choose the original file and version settings to resume, or clear only that unfinished transfer.');
    if(!saved){const result=await productionUploadRequest({action:'start',trackId,name:file.name,type:file.type||'application/octet-stream',size:file.size,kind,note:data.get('version_note')});saved={id:result.id!,signature};localStorage.setItem(storageKey,JSON.stringify(saved));}
    controller.current=new AbortController();setMessage('Uploading directly to private storage. Other controls remain available.');
-   await transferProductionFile(file,saved.id,setProgress,controller.current.signal);
+   try{await transferProductionFile(file,saved.id,setProgress,controller.current.signal);}
+   catch(cause){if((cause as {code?:string})?.code!=='TRANSFER_EXPIRED')throw cause;
+    const result=await productionUploadRequest({action:'start',trackId,name:file.name,type:file.type||'application/octet-stream',size:file.size,kind,note:data.get('version_note')});saved={id:result.id!,signature};localStorage.setItem(storageKey,JSON.stringify(saved));
+    await transferProductionFile(file,saved.id,setProgress,controller.current.signal);
+   }
    clearProductionRecovery(trackId);formRef.current?.reset();setMessage('Version saved. It starts in progress and needs its own review.');router.refresh();
   }catch(cause){setMessage('');setError(cause instanceof Error?cause.message:'Upload failed. Reselect the same file to resume.');}
   finally{setBusy(false);controller.current=null;}
