@@ -55,7 +55,7 @@ function createR2Client(config: R2Config, multipart = false) {
   return new S3Client({
     region: "auto",
     // The presigner has no browser part body; never sign an empty CRC32 for it.
-    ...(multipart ? { requestChecksumCalculation: "WHEN_REQUIRED" as const } : {}),
+    ...(multipart ? { requestChecksumCalculation: "WHEN_REQUIRED" as const, maxAttempts: 2 } : {}),
     endpoint: localStorage ? `http://127.0.0.1:${localPort}` : `https://${config.accountId}.r2.cloudflarestorage.com`,
     forcePathStyle: localStorage,
     credentials: {
@@ -200,7 +200,7 @@ export async function finalizeReleaseObject(source: string, destination: string)
 export async function startR2Multipart(key: string, contentType: string) {
   const { CreateMultipartUploadCommand } = await import('@aws-sdk/client-s3');
   const config = readR2Config();
-  const result = await createR2Client(config, true).send(new CreateMultipartUploadCommand({Bucket: config.bucket,Key:key,ContentType:contentType}));
+  const result = await createR2Client(config, true).send(new CreateMultipartUploadCommand({Bucket: config.bucket,Key:key,ContentType:contentType}),{abortSignal:AbortSignal.timeout(12000)});
   if (!result.UploadId) throw new Error('Storage did not create the transfer.');
   return result.UploadId;
 }
@@ -209,27 +209,31 @@ export async function signR2Part(key: string, uploadId: string, part: number) {
   const config = readR2Config();
   return getSignedUrl(createR2Client(config, true), new UploadPartCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumber:part}),{expiresIn:900});
 }
-export async function listR2Parts(key: string, uploadId: string) {
-  const { ListPartsCommand } = await import('@aws-sdk/client-s3');
-  const config=readR2Config();
-  const result=await createR2Client(config, true).send(new ListPartsCommand({Bucket:config.bucket,Key:key,UploadId:uploadId}));
-  // 20 GiB / 16 MiB can exceed the first 1000-part page.
-  const parts=result.Parts || [];
-  let marker=result.NextPartNumberMarker;
-  while (marker) {
-    const page=await createR2Client(config, true).send(new ListPartsCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumberMarker:marker}));
-    parts.push(...page.Parts||[]);marker=page.NextPartNumberMarker;
-  }
-  return parts;
+export async function listR2Parts(key:string,uploadId:string){
+ const {ListPartsCommand}=await import('@aws-sdk/client-s3');const config=readR2Config(),client=createR2Client(config,true);
+ const signal=AbortSignal.timeout(12000);
+ const parts:NonNullable<import('@aws-sdk/client-s3').ListPartsCommandOutput['Parts']>=[];
+ let marker:string|undefined;
+ // R2 can return a marker on the final page. Never follow it unless truncated,
+ // and reject repeated or backwards markers instead of looping until timeout.
+ for(let page=0;page<4;page++){
+  const result=await client.send(new ListPartsCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumberMarker:marker}),{abortSignal:signal});
+  parts.push(...(result.Parts||[]));
+  if(!result.IsTruncated)return parts.sort((a,b)=>(a.PartNumber||0)-(b.PartNumber||0));
+  const next=result.NextPartNumberMarker;
+  if(!next||!/^\d+$/.test(String(next))||Number(next)<=Number(marker||0))throw Error('Storage returned an invalid multipart cursor.');
+  marker=next;
+ }
+ throw Error('Storage returned too many multipart pages.');
 }
 export async function finishR2Multipart(key:string,uploadId:string,parts:{PartNumber:number;ETag:string}[]) {
   const { CompleteMultipartUploadCommand }=await import('@aws-sdk/client-s3');
   const config=readR2Config();
-  await createR2Client(config, true).send(new CompleteMultipartUploadCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,MultipartUpload:{Parts:parts}}));
+  await createR2Client(config, true).send(new CompleteMultipartUploadCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,MultipartUpload:{Parts:parts}}),{abortSignal:AbortSignal.timeout(15000)});
 }
 export async function abortR2Multipart(key:string,uploadId:string) {
   const {AbortMultipartUploadCommand}=await import('@aws-sdk/client-s3');const config=readR2Config();
-  await createR2Client(config, true).send(new AbortMultipartUploadCommand({Bucket:config.bucket,Key:key,UploadId:uploadId}));
+  await createR2Client(config, true).send(new AbortMultipartUploadCommand({Bucket:config.bucket,Key:key,UploadId:uploadId}),{abortSignal:AbortSignal.timeout(8000)});
 }
 
 // Snapshot a large production master without sending its bytes through Next.js.
@@ -336,22 +340,46 @@ export async function listReleaseRelayChunks(target:string,size:number):Promise<
 /** A missing object is different from a denied or interrupted storage request. */
 export function r2Missing(error:unknown){const e=error as {name?:string;Code?:string;$metadata?:{httpStatusCode?:number}};return !!e&&(['NoSuchUpload','NoSuchKey','NotFound'].includes(e.name||e.Code||'')||e.$metadata?.httpStatusCode===404);}
 export async function probeProductionObject(key:string){
- const config=readR2Config();try{return await createR2Client(config,true).send(new HeadObjectCommand({Bucket:config.bucket,Key:key}));}catch(error){if(r2Missing(error))return null;throw error;}
+ const config=readR2Config();try{return await createR2Client(config,true).send(new HeadObjectCommand({Bucket:config.bucket,Key:key}),{abortSignal:AbortSignal.timeout(8000)});}catch(error){if(r2Missing(error))return null;throw error;}
 }
 const productionRelayKey=(key:string,index:number)=>key+'.production-relay/'+String(index).padStart(5,'0');
 export async function putProductionRelayChunk(key:string,index:number,bytes:Uint8Array){
- const config=readR2Config();await createR2Client(config,true).send(new PutObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index),Body:Buffer.from(bytes),ContentLength:bytes.byteLength,ContentType:'application/octet-stream'}));
+ const config=readR2Config();await createR2Client(config,true).send(new PutObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index),Body:Buffer.from(bytes),ContentLength:bytes.byteLength,ContentType:'application/octet-stream'}),{abortSignal:AbortSignal.timeout(15000)});
 }
 export async function assembleProductionRelayPart(key:string,uploadId:string,part:number,size:number,partSize:number,chunkSize:number){
  const {UploadPartCommand}=await import('@aws-sdk/client-s3');const config=readR2Config(),client=createR2Client(config,true);
- const offset=(part-1)*partSize,end=Math.min(size,offset+partSize);const buffers:Buffer[]=[];
- for(let start=offset;start<end;start+=chunkSize){const index=start/chunkSize,expected=Math.min(chunkSize,end-start);const response=await client.send(new GetObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index)}));const bytes=await response.Body?.transformToByteArray();if(!bytes||bytes.byteLength!==expected)throw Error('A saved upload chunk is missing. Resume the same file.');buffers.push(Buffer.from(bytes));}
+ const offset=(part-1)*partSize,end=Math.min(size,offset+partSize);
+ const signal=AbortSignal.timeout(18000);
+ const offsets=Array.from({length:Math.ceil((end-offset)/chunkSize)},(_,i)=>offset+i*chunkSize);
+ const buffers=await Promise.all(offsets.map(async start=>{
+  const index=start/chunkSize,expected=Math.min(chunkSize,end-start);
+  const response=await client.send(new GetObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index)}),{abortSignal:signal});
+  const bytes=await response.Body?.transformToByteArray();if(!bytes||bytes.byteLength!==expected)throw Error('A saved upload chunk is missing. Resume the same file.');return Buffer.from(bytes);
+ }));
  const body=Buffer.concat(buffers);if(body.length!==end-offset)throw Error('Incomplete upload part.');
- const result=await client.send(new UploadPartCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumber:part,Body:body,ContentLength:body.length}));
+ const result=await client.send(new UploadPartCommand({Bucket:config.bucket,Key:key,UploadId:uploadId,PartNumber:part,Body:body,ContentLength:body.length}),{abortSignal:signal});
  if(!result.ETag)throw Error('Storage did not acknowledge the upload part.');
  return {PartNumber:part,ETag:result.ETag};
 }
 export async function clearProductionRelay(key:string,size:number,chunkSize:number){
  const {DeleteObjectsCommand}=await import('@aws-sdk/client-s3');const config=readR2Config(),client=createR2Client(config,true);const count=Math.ceil(size/chunkSize);
- for(let i=0;i<count;i+=1000){await client.send(new DeleteObjectsCommand({Bucket:config.bucket,Delete:{Objects:Array.from({length:Math.min(1000,count-i)},(_,j)=>({Key:productionRelayKey(key,i+j)})),Quiet:true}}));}
+ for(let i=0;i<count;i+=1000){await client.send(new DeleteObjectsCommand({Bucket:config.bucket,Delete:{Objects:Array.from({length:Math.min(1000,count-i)},(_,j)=>({Key:productionRelayKey(key,i+j)})),Quiet:true}}),{abortSignal:AbortSignal.timeout(5000)});}
+}
+
+/** Finalise an ordinary audio file without relying on the multipart list/complete API.
+ * All bytes come from private, owner-scoped relay chunks; the resulting key has
+ * never been exposed as a whole-file PUT URL.
+ */
+export async function finalizeSmallProductionRelay(key:string,size:number,mime:string,chunkSize:number){
+ if(!Number.isSafeInteger(size)||size<1||size>16*1024**2)throw Error('Invalid small upload size.');
+ const config=readR2Config(),client=createR2Client(config,true),signal=AbortSignal.timeout(22000);
+ const buffers=await Promise.all(Array.from({length:Math.ceil(size/chunkSize)},async(_,index)=>{
+  const result=await client.send(new GetObjectCommand({Bucket:config.bucket,Key:productionRelayKey(key,index)}),{abortSignal:signal});
+  const bytes=await result.Body?.transformToByteArray();
+  if(!bytes||bytes.byteLength!==Math.min(chunkSize,size-index*chunkSize))throw Error('A saved upload chunk is missing. Resume the same file.');
+  return Buffer.from(bytes);
+ }));
+ const body=Buffer.concat(buffers);
+ if(body.length!==size)throw Error('Incomplete audio transfer.');
+ await client.send(new PutObjectCommand({Bucket:config.bucket,Key:key,Body:body,ContentLength:size,ContentType:mime}),{abortSignal:signal});
 }

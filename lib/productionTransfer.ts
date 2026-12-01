@@ -1,7 +1,7 @@
 import {PRODUCTION_PART_SIZE,PRODUCTION_RELAY_CHUNK_SIZE} from './productionPolicy';
 type UploadReply={relayRequired?:boolean;code?:string;id?:string;url?:string;completed?:boolean;assetId?:string;transferComplete?:boolean;parts?:{number:number;size:number}[];error?:string};
 export async function productionUploadRequest(body:Record<string,unknown>):Promise<UploadReply> {
- const response=await fetch('/api/production/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let response:Response;try{response=await fetch('/api/production/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});}catch{throw Error('The storage request was interrupted. Your saved track is safe; resume the same recording.');}
  const result=await response.json().catch(()=>({error:'Connection interrupted. Resume the same file.'}));if(!response.ok||result.error){const error=new Error(result.error||'Storage action failed.');if(result.code)Object.assign(error,{code:result.code});throw error;}return result;
 }
 // Blob.slice bounds working memory to one 16 MiB part. Parts already observed by R2 are skipped.

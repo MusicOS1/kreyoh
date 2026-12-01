@@ -90,7 +90,7 @@ export default function TrackIntakeForm({beats,members,scope}:{beats:BeatOption[
       const intakeKey='fackts-production-intake-v1:'+scope;
       if(!prepared.current){try{prepared.current=JSON.parse(localStorage.getItem(intakeKey)||'null');}catch{}}
       if(prepared.current)setPendingTrack(prepared.current.trackId);
-      if(prepared.current&&prepared.current.signature!==signature)throw new Error("Finish the pending track in Production before registering different work.");
+      if(prepared.current&&prepared.current.signature!==signature)throw new Error("Resume the saved recording first, or open its existing track to finish uploading audio.");
       if(!prepared.current){
         prepared.current={signature,trackId:crypto.randomUUID()};
         localStorage.setItem(intakeKey,JSON.stringify(prepared.current));
@@ -191,17 +191,17 @@ export default function TrackIntakeForm({beats,members,scope}:{beats:BeatOption[
       <div className="track-credit-rows">
         {credits.map((credit,index)=><div className="track-credit-row" key={credit.key}>
           <span>{String(index+1).padStart(2,"0")}</span>
-          <label>Contributor
+          <label className="intake-contributor">Contributor
             <select aria-label={`Contributor ${index+1}`} value={credit.userId} onChange={e=>updateCredit(credit.key,{userId:e.target.value})}>
               <option value="">Choose project member</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </label>
-          <label>Role
+          <label className="intake-role">Role
             <select aria-label={`Credit role ${index+1}`} value={credit.role} onChange={e=>updateCredit(credit.key,{role:e.target.value})}>
               {creditRoles.map(([value,label])=><option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <button type="button" disabled={credits.length===1||busy} onClick={()=>setCredits(c=>c.filter(item=>item.key!==credit.key))}>Remove</button>
+          <button className="intake-remove" type="button" disabled={credits.length===1||busy} onClick={()=>setCredits(c=>c.filter(item=>item.key!==credit.key))}>Remove</button>
         </div>)}
       </div>
       <p className="artist-external-credit-hint">Featured artist not yet registered? You can type their name in the <a href="/billboard/submit">release credits editor</a>. Project track credits still require an active project member.</p>
