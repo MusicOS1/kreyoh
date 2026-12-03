@@ -228,7 +228,7 @@ async function HomepageDetails(){
             <div><strong>SESSIONS</strong><span>Progress stays connected.</span></div>
             <div><strong>CREDITS</strong><span>Contribution becomes history.</span></div>
           </div>
-          <Link href="/about" className="fm-v3-text-link">Why FACKTS Music exists <ArrowUpRight size={14}/></Link>
+          <Link prefetch={false} href="/about" className="fm-v3-text-link">Why FACKTS Music exists <ArrowUpRight size={14}/></Link>
         </div>
       </section>
 
@@ -257,7 +257,7 @@ async function HomepageDetails(){
 
       <section className="fm-v3-partner-band">
         <div><span className="fm-v3-eyebrow">STUDIOS · BRANDS · LABELS · COLLECTIVES</span><h2>Build with the platform,<br />not just the moment.</h2></div>
-        <div><p>Partner around creator development, project infrastructure, studio activity, discovery, live experiences and cultural storytelling.</p><Link href="/partner" className="fm-v3-btn fm-v3-btn-primary">Partner with FACKTS Music <ArrowUpRight size={16}/></Link></div>
+        <div><p>Partner around creator development, project infrastructure, studio activity, discovery, live experiences and cultural storytelling.</p><Link prefetch={false} href="/partner" className="fm-v3-btn fm-v3-btn-primary">Partner with FACKTS Music <ArrowUpRight size={16}/></Link></div>
       </section>
 
     </>;

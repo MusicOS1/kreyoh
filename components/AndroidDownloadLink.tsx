@@ -1,5 +1,10 @@
+"use client";
+import {ANDROID_APK_URL} from "../lib/androidDownload";
 import { DownloadIcon } from "./Icons";
-import { ANDROID_APK_URL } from "../lib/androidDownload";
+import {useAndroidDownloadVisibility,markAndroidDownloadRequested} from "./useAndroidDownloadVisibility";
+import styles from "./AndroidDownloadLink.module.css";
 export default function AndroidDownloadLink() {
-  return <a href={ANDROID_APK_URL} className="fm-v3-btn fm-v3-btn-ghost" aria-label="Download Android APK, beta, 1.85 MB"><DownloadIcon size={17}/> Download Android APK <small style={{fontSize:10,opacity:.8}}>Beta</small></a>;
+  const visible=useAndroidDownloadVisibility();
+  if(!visible)return null;
+  return <a href={ANDROID_APK_URL} className={styles.download} onClick={markAndroidDownloadRequested} aria-label="Download Android APK, beta, 1.85 MB"><DownloadIcon size={17}/><span>Download Android App <small>Beta</small></span></a>;
 }

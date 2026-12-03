@@ -12,6 +12,7 @@ import {
 const PUBLIC_ROUTES = [
   "/",
   "/about",
+  "/android",
   "/listen",
   "/privacy",
   "/terms",

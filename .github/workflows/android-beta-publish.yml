@@ -1,0 +1,32 @@
+name: Publish full Android beta
+on:
+  push:
+    branches: [feat/android-full-platform]
+    paths: ['.github/workflows/android-beta-publish.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: MusicOS1/kreyoh
+    steps:
+      - name: Verify exact compiled and tested-by-owner beta
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=android-beta-0.2.0
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          gh api repos/MusicOS1/kreyoh/actions/runs/47210381694 | jq -e '.conclusion=="success" and .head_sha=="8523c79a97fce4b778e62a18d735616c4b52aa11"'
+          gh api repos/MusicOS1/kreyoh/actions/artifacts/15776784802/zip > artifact.zip
+          echo "33806d23ce8753b91c800d1dfec444ef73197292b07973aadf99d430ff5989d6  artifact.zip" | sha256sum -c -
+          unzip -p artifact.zip app-debug.apk > FACKTS-Music-0.2.0-beta.apk
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose FACKTS-Music-0.2.0-beta.apk
+          sha256sum FACKTS-Music-0.2.0-beta.apk > SHA256SUMS.txt
+          gh release create "$TAG" FACKTS-Music-0.2.0-beta.apk SHA256SUMS.txt --target 8523c79a97fce4b778e62a18d735616c4b52aa11 --prerelease --latest=false --title "FACKTS Music Android 0.2.0 Beta" --notes "Full website in Android WebView. Owner confirmed app opens and works; wider device acceptance pending. Debug signed; keep Play Protect on. Website fixes are delivered server-side. Data-saving bitrate variants are not yet implemented."

@@ -4,6 +4,7 @@ import {loadArtistInsights} from "../../lib/artistInsights";
 import type {DashboardRow} from "../../lib/workspaceDashboard";
 import ArtistHeroGallery from "./ArtistHeroGallery";
 import ProjectTracksNavigator from "../ProjectTracksNavigator";
+import AndroidDownloadLink from "../AndroidDownloadLink";
 import styles from "./ArtistHomePremium.module.css";
 
 type Props={
@@ -40,6 +41,7 @@ export default function ArtistHomePremium({identity,profile,project,availablePro
    <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
    <header className={styles.resumeHeader}>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
+        <AndroidDownloadLink/>
    </header>
    <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
    {hasCurrentProject&&<section className={styles.projectOverview} aria-label="Selected project overview">
@@ -80,15 +82,15 @@ export default function ArtistHomePremium({identity,profile,project,availablePro
      {recentUnavailable?<p role="status">Recent recordings are temporarily unavailable.</p>:
        !recent.length?<div className={styles.emptyPanel}><strong>No project tracks yet</strong><p>{projectName} has no registered tracks. Recordings from other projects stay separate.</p><Link href={canCreateTrack?"/tracks?upload=1#upload-track":"/tracks"}>{canCreateTrack?"Add a private recording":"Open project tracks"} ↗</Link></div>:
        <div className={styles.recentGrid}>{recent.slice(0,4).map(row=><Link href={row.href} key={row.id} className={styles.recentRow} data-recording-row="true">
-         <span className={styles.recentArtwork}><img src={row.artwork||"/images/project-001-default-cover.png"} alt="" loading="lazy"/></span>
+         <span className={styles.recentArtwork}><img src={row.artwork && row.artwork!=="/images/project-001-default-cover.png"?row.artwork:"/branding/fackts-music-mark.webp"} alt="" loading="lazy" decoding="async"/></span>
          <span className={styles.recentCopy}><strong>{row.title}</strong><small>{row.detail}</small><em>{row.status||"In progress"}</em></span>
          <span aria-hidden="true" className={styles.rowArrow}>↗</span>
        </Link>)}</div>}
    </section>}
-   <details id="your-insights" className={styles.insightsDisclosure} open={insightsOpen}>
-     <summary className={styles.insightsSummary}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>⌄</span></summary>
-     <Suspense fallback={<p role="status" className={styles.trackingNote}>Loading verified artist insights…</p>}><ArtistInsightsContent insightDays={insightDays} hasProjects={hasProjects} projectHref={projectHref}/></Suspense>
-   </details>
+   <section id="your-insights" className={styles.insightsDisclosure} data-open={insightsOpen}>
+     <Link className={styles.insightsSummary} aria-expanded={insightsOpen} href={insightsOpen?"/workspaces/artist#your-insights":"/workspaces/artist?period="+insightDays+"&insights=1#your-insights"}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>{insightsOpen?"⌃":"⌄"}</span></Link>
+     {insightsOpen&&<Suspense fallback={<p role="status" className={styles.trackingNote}>Loading verified artist insights…</p>}><ArtistInsightsContent insightDays={insightDays} hasProjects={hasProjects} projectHref={projectHref}/></Suspense>}
+   </section>
  </main>;
 }
 

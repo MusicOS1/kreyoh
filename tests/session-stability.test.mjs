@@ -64,7 +64,7 @@ test('service worker never caches auth, APIs, private HTML or media and cleans o
  const self={location:{origin:'https://music.test'},clients:{claim:async()=>{}},skipWaiting:async()=>{},addEventListener:(name,handler)=>handlers[name]=handler};
  new Function('self','caches','fetch','Response','URL',read('public/sw.js'))(self,caches,async()=>{if(networkFails)throw new TypeError('Offline');return new Response('Network');},Response,URL);
  let pending;handlers.install({waitUntil:p=>pending=p});await pending;
- assert.deepEqual(stored,['/offline.html','/branding/fackts-music-logo.png']);
+ assert.deepEqual(stored,['/offline.html','/branding/fackts-music-mark.webp']);
  handlers.activate({waitUntil:p=>pending=p});await pending;assert.deepEqual(cacheDeletes,['fackts-music-shell-v5']);
  networkFails=true;
  handlers.fetch({request:{url:'https://music.test/projects',method:'GET',mode:'navigate'},respondWith:p=>pending=p});assert.equal(await (await pending).text(),'Offline recovery');

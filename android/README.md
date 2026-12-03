@@ -1,0 +1,8 @@
+# FACKTS Music Android — full platform beta
+The launcher now opens the full existing FACKTS Music website in a restricted Android WebView. No redesigned catalogue, no second backend, no new database. Web UI, accounts and permissions are unchanged. The previous native listening-only APK remains an independent diagnostic tool (different application ID).
+
+Build: JDK 17, Gradle 8.9, Android SDK 35. Run gradle :app:assembleDebug :app:lintDebug from android/. The existing brand logo is copied into generated resources. Debug APK only. Do not distribute as a public release before device testing and stable release signing.
+
+The beta loads the live origin by default. For an isolated approved Vercel preview use -PfacktsBaseUrl=https://YOUR-PREVIEW.vercel.app. Preview auth protection is not bypassed. No production writes for tests unless explicitly authorized; use test accounts/fixtures.
+
+Acceptance: compare homepage, login, fan listening and playback across navigation, artist workspace, project tracks, uploads/file picker, credits/splits, downloads, payment handoff/callback, back navigation, offline/reconnect, device sizes, background/lock screen behavior. External links open in the relevant system app. Camera/microphone capture and blob downloads are not implemented; background media, payments and external authentication require device verification. WebView does not itself guarantee data savings: measure Chrome versus full APK with identical flows. Standard browser caching and no extra background fetchers are used; website audio variants and resource optimization remain separate tasks.

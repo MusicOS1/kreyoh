@@ -33,7 +33,7 @@ export const metadata:Metadata={
   description:"The operating platform around African music creation — creators, projects, sessions, credits and discovery.",
   applicationName:"FACKTS Music",
   manifest:"/manifest.webmanifest",
-  icons:{icon:"/branding/fackts-music-logo.png",apple:"/branding/fackts-music-logo.png"},
+  icons:{icon:"/branding/fackts-music-mark.webp",apple:"/branding/fackts-music-logo.png"},
   openGraph:{
     siteName:"FACKTS Music",
     type:"website",
