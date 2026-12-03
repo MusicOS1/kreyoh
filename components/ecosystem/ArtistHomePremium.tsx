@@ -4,6 +4,7 @@ import {loadArtistInsights} from "../../lib/artistInsights";
 import type {DashboardRow} from "../../lib/workspaceDashboard";
 import ArtistHeroGallery from "./ArtistHeroGallery";
 import ProjectTracksNavigator from "../ProjectTracksNavigator";
+import AndroidDownloadLink from "../AndroidDownloadLink";
 import styles from "./ArtistHomePremium.module.css";
 
 type Props={
@@ -40,6 +41,7 @@ export default function ArtistHomePremium({identity,profile,project,availablePro
    <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
    <header className={styles.resumeHeader}>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
+        <AndroidDownloadLink/>
    </header>
    <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>
    {hasCurrentProject&&<section className={styles.projectOverview} aria-label="Selected project overview">

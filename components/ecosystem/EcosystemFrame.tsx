@@ -11,6 +11,7 @@ import {
   type WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './EcosystemFrame.module.css';
+import {useAndroidDownloadVisibility} from '../useAndroidDownloadVisibility';
 export default function EcosystemFrame({
   identity,
   active = 'listener',
@@ -53,6 +54,7 @@ export default function EcosystemFrame({
     } else setOpen(true);
   };
   const listening = active === 'listener';
+  const showAndroidDownload=useAndroidDownloadVisibility();
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -150,7 +152,7 @@ export default function EcosystemFrame({
           </>
         )}
       </div>
-      <Link prefetch={false} href="/android" onClick={() => setOpen(false)} className={styles.listen}>↓ Get the Android app</Link>
+      {showAndroidDownload&&<Link prefetch={false} href="/android" onClick={() => setOpen(false)} className={styles.listen}>↓ Get the Android app</Link>}
       <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>

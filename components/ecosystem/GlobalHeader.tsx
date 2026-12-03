@@ -14,6 +14,7 @@ import type {
   WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './GlobalHeader.module.css';
+import {useAndroidDownloadVisibility,useEmbeddedAndroid} from '../useAndroidDownloadVisibility';
 export default function GlobalHeader({
   identity: initialIdentity = null,
   active = 'listener',
@@ -24,6 +25,7 @@ export default function GlobalHeader({
   onMenu?: () => void;
 }) {
   const { identity: live, ready } = useMusicIdentity();
+  const showAndroidDownload=useAndroidDownloadVisibility(),embeddedAndroid=useEmbeddedAndroid();
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
@@ -220,9 +222,9 @@ export default function GlobalHeader({
                     <Link prefetch={false} href="/">Public website</Link>
                     <Link prefetch={false} href="/settings">Settings</Link>
                     <Link prefetch={false} href="/help">Help</Link>
-                    <Link prefetch={false} href="/android" onClick={() => setOpen(false)}>Download Android App</Link>
+                    {showAndroidDownload&&<Link prefetch={false} href="/android" onClick={() => setOpen(false)}>Download Android App</Link>}
                   </div>
-                  {!installed && (
+                  {!embeddedAndroid && !installed && (
                     <button
                       type="button"
                       className={styles.install}
@@ -237,7 +239,7 @@ export default function GlobalHeader({
                       Install FACKTS Music ↗
                     </button>
                   )}
-                  {installHelp && (
+                  {!embeddedAndroid && installHelp && (
                     <p className={styles.installHelp}>
                       Use your browser’s Install app or Add to Home Screen
                       option. On iPhone, open Share in Safari, then Add to Home
