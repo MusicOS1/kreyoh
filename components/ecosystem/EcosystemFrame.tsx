@@ -11,6 +11,7 @@ import {
   type WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './EcosystemFrame.module.css';
+import { ANDROID_APK_URL } from '../../lib/androidDownload';
 export default function EcosystemFrame({
   identity,
   active = 'listener',
@@ -150,6 +151,7 @@ export default function EcosystemFrame({
           </>
         )}
       </div>
+      <a href={ANDROID_APK_URL} onClick={() => setOpen(false)} className={styles.listen}>↓ Download Android APK</a>
       <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>

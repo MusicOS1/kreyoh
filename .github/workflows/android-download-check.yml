@@ -1,0 +1,26 @@
+name: Verify public Android download
+on:
+  push:
+    branches: [feat/android-download-live]
+  pull_request:
+    branches: [main]
+    paths: ['lib/androidDownload.ts', 'components/AndroidDownloadLink.tsx', '.github/workflows/android-download-check.yml']
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate homepage and menu links
+        run: node --test tests/android-download.test.mjs
+      - name: Download APK anonymously and validate exact bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL=$(sed -n 's/^export const ANDROID_APK_URL = "\(.*\)";$/\1/p' lib/androidDownload.ts)
+          test -n "$URL"
+          curl --fail --location --retry 2 --max-time 60 "$URL" -o fackts.apk
+          echo "48f4bf377ea60b33cffd9ed3a2a7a8b8d87f8b64f8ce709314ba3f42a198aa13  fackts.apk" | sha256sum -c -
+          unzip -t fackts.apk

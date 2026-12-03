@@ -14,6 +14,7 @@ import type {
   WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './GlobalHeader.module.css';
+import { ANDROID_APK_URL } from '../../lib/androidDownload';
 export default function GlobalHeader({
   identity: initialIdentity = null,
   active = 'listener',
@@ -217,6 +218,7 @@ export default function GlobalHeader({
                     <Link href="/">Public website</Link>
                     <Link href="/settings">Settings</Link>
                     <Link href="/help">Help</Link>
+                    <a href={ANDROID_APK_URL} onClick={() => setOpen(false)}>Download Android APK</a>
                   </div>
                   {!installed && (
                     <button
