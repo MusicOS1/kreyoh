@@ -150,6 +150,7 @@ export default function EcosystemFrame({
           </>
         )}
       </div>
+      <Link prefetch={false} href="/android" onClick={() => setOpen(false)} className={styles.listen}>↓ Get the Android app</Link>
       <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>

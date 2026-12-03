@@ -26,7 +26,7 @@ const musicLinks = [
 
 export default function PublicNavigationClient({ identity: initialIdentity }: { identity: { id: string; creator: boolean } | null }) {
   const { identity: live, ready } = useMusicIdentity();
-  const identity = ready ? live : initialIdentity;
+  const identity = initialIdentity || (ready ? live : null);
   const [open, setOpen] = useState(false), [explore, setExplore] = useState(false);
   const root = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null), mobileTrigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();

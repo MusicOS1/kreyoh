@@ -24,7 +24,8 @@ export default function GlobalHeader({
   onMenu?: () => void;
 }) {
   const { identity: live, ready } = useMusicIdentity();
-  const identity = ready ? live : initialIdentity;
+  // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
+  const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
@@ -114,10 +115,10 @@ export default function GlobalHeader({
         {pathname!=="/listen"&&pathname!=="/fan"&&<span className={styles.edition}>MUSIC · PEOPLE · POSSIBILITY</span>}
       </div>
       <nav className={styles.navigation} aria-label="Global navigation">
-        <Link href={identity ? '/fan' : '/listen'}>Discover</Link>
-        <Link href={identity ? '/fan?tab=Artists' : '/creators'}>Artists</Link>
-        <Link href="/billboard">Billboard</Link>
-        {identity && <Link href="/fan?tab=My%20Library">Library</Link>}
+        <Link prefetch={false} href={identity ? '/fan' : '/listen'}>Discover</Link>
+        <Link prefetch={false} href={identity ? '/fan?tab=Artists' : '/creators'}>Artists</Link>
+        <Link prefetch={false} href="/billboard">Billboard</Link>
+        {identity && <Link prefetch={false} href="/fan?tab=My%20Library">Library</Link>}
       </nav>
       <div className={styles.actions}>
         {identity ? (
@@ -128,6 +129,7 @@ export default function GlobalHeader({
               </Link>
             )}
             <Link
+              prefetch={false}
               href="/inbox"
               className={styles.inbox}
               aria-label={`Notifications${identity.unread ? `: ${identity.unread} unread` : ''}`}
@@ -168,27 +170,28 @@ export default function GlobalHeader({
                     <small>One account. Your music and your work.</small>
                   </div>
                   <div className={styles.personal}>
-                    {creatorWorkspace&&<Link href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My workspace</Link>}
+                    {creatorWorkspace&&<Link prefetch={false} href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My workspace</Link>}
                     <Link
+                      prefetch={false}
                       href="/fan?tab=My%20Library"
                       onClick={() => setOpen(false)}
                     >
                       My library
                     </Link>
-                    <Link href="/projects" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/projects" onClick={() => setOpen(false)}>
                       My projects
                     </Link>
-                    <Link href="/fan/profile" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/fan/profile" onClick={() => setOpen(false)}>
                       My profile
                     </Link>
-                    <Link href="/professional-onboarding" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/professional-onboarding" onClick={() => setOpen(false)}>
                       Professional verification
                     </Link>
-                    <Link href="/messages" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/messages" onClick={() => setOpen(false)}>
                       Messages
                     </Link>
                     {resume && resume !== pathname && (
-                      <Link href={resume} onClick={() => setOpen(false)}>
+                      <Link prefetch={false} href={resume} onClick={() => setOpen(false)}>
                         Continue where I left off ↗
                       </Link>
                     )}
@@ -214,9 +217,9 @@ export default function GlobalHeader({
                     ))}
                   </form>
                   <div className={styles.secondary}>
-                    <Link href="/">Public website</Link>
-                    <Link href="/settings">Settings</Link>
-                    <Link href="/help">Help</Link>
+                    <Link prefetch={false} href="/">Public website</Link>
+                    <Link prefetch={false} href="/settings">Settings</Link>
+                    <Link prefetch={false} href="/help">Help</Link>
                     <Link prefetch={false} href="/android" onClick={() => setOpen(false)}>Download Android App</Link>
                   </div>
                   {!installed && (

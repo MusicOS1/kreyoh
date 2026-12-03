@@ -1,6 +1,6 @@
-const CACHE_NAME = "fackts-music-shell-v6";
+const CACHE_NAME = "fackts-music-shell-v7";
 // Never store personalized HTML, login responses, API data, signed URLs or audio.
-const SHELL_ASSETS = ["/offline.html", "/branding/fackts-music-logo.png"];
+const SHELL_ASSETS = ["/offline.html", "/branding/fackts-music-mark.webp"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()));
 });
