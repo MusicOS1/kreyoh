@@ -217,6 +217,7 @@ export default function GlobalHeader({
                     <Link href="/">Public website</Link>
                     <Link href="/settings">Settings</Link>
                     <Link href="/help">Help</Link>
+                    <Link prefetch={false} href="/android" onClick={() => setOpen(false)}>Download Android App</Link>
                   </div>
                   {!installed && (
                     <button

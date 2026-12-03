@@ -1,0 +1,36 @@
+name: Publish verified Android alpha
+on:
+  push:
+    branches: [feat/android-low-data-v1]
+    paths: ['.github/workflows/android-alpha-publish.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: MusicOS1/kreyoh
+    steps:
+      - name: Verify original successful build and publish exact artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=android-alpha-0.1.0
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh api repos/MusicOS1/kreyoh/actions/runs/47203980509 | jq -e '.conclusion=="success" and .head_sha=="1db38a91dc92833c6c75fb37f2bc18503331f9b3"'
+          gh api repos/MusicOS1/kreyoh/actions/artifacts/15773083396/zip > artifact.zip
+          echo "17ef7ce2b61c21d19080163f8bca90c986619d4b613d0a72c3f2947854c8b801  artifact.zip" | sha256sum -c -
+          unzip -p artifact.zip app-debug.apk > fackts-music-0.1.0-alpha.apk
+          test -s fackts-music-0.1.0-alpha.apk
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose fackts-music-0.1.0-alpha.apk
+          sha256sum fackts-music-0.1.0-alpha.apk > SHA256SUMS.txt
+          gh release create "$TAG" fackts-music-0.1.0-alpha.apk SHA256SUMS.txt --target 1db38a91dc92833c6c75fb37f2bc18503331f9b3 --prerelease --latest=false --title "FACKTS Music 0.1.0 Android Alpha (internal test)" --notes "Debug-signed native listening prototype for invited testers only. Compilation and lint passed; physical device validation pending. Public read-only catalogue and playback, no authentication or artist tools, no compressed stream variants yet. Not a production release. Check SHA256SUMS.txt before installation; keep Play Protect enabled."
