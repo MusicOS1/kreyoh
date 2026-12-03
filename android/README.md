@@ -1,16 +1,8 @@
-# FACKTS Music Android — internal 0.1
+# FACKTS Music Android — full platform beta
+The launcher now opens the full existing FACKTS Music website in a restricted Android WebView. No redesigned catalogue, no second backend, no new database. Web UI, accounts and permissions are unchanged. The previous native listening-only APK remains an independent diagnostic tool (different application ID).
 
-Native Android Java prototype, no browser or WebView. Existing public endpoints only: GET /api/listening and GET /api/releases/{releaseId}/media. The server still enforces publication and access rules. No authentication, project data, payment processing, uploads, play-count writes, analytics, or private media. No new backend credentials, schema changes or subscriptions.
+Build: JDK 17, Gradle 8.9, Android SDK 35. Run gradle :app:assembleDebug :app:lintDebug from android/. The existing brand logo is copied into generated resources. Debug APK only. Do not distribute as a public release before device testing and stable release signing.
 
-## Build
-Requires JDK 17, Gradle 8.9, Android SDK 35 and build tools 35.0.0. From this directory run:
-    gradle :app:assembleDebug
-APK: app/build/outputs/apk/debug/app-debug.apk.
-For an isolated, publicly accessible Vercel preview with test fixtures:
-    gradle :app:assembleDebug -PfacktsBaseUrl=https://YOUR-PREVIEW.vercel.app
-Default origin is the existing production public read-only API (never writes application data). Prefer preview fixtures for validation. Do not bypass preview protection. Debug APK only; not release signing or store distribution.
+The beta loads the live origin by default. For an isolated approved Vercel preview use -PfacktsBaseUrl=https://YOUR-PREVIEW.vercel.app. Preview auth protection is not bypassed. No production writes for tests unless explicitly authorized; use test accounts/fixtures.
 
-## First test
-Use the same Android handset, same connection, same ten actions and same tracks for Chrome and APK. Disable other app/background updates; record Android per-app mobile data before/after, and cold vs warm navigation separately. Record catalogue bytes, three minutes of playback, stop, idle two minutes, and failed network recovery. Compare equivalent operations only; full web navigation vs this reduced native catalogue is not feature parity.
-The session meter estimates UID received+sent bytes across network types; media traffic may be attributed elsewhere by Android. Cross-check OS data accounting. No fixed data cap or guaranteed savings. Audio source bitrate is unchanged. The catalogue request is capped at 1 MiB and no automatic retry, artwork fetch, background playback, next-track preload, or autoplay is implemented.
-Next: measure original audio bitrate/range requests, add server-generated compressed variants without changing masters, implement native authentication and fan features, then artist workflow, background audio and release signing. Test on preview before public rollout. Temporary native icon and system fonts; final branding pending.
+Acceptance: compare homepage, login, fan listening and playback across navigation, artist workspace, project tracks, uploads/file picker, credits/splits, downloads, payment handoff/callback, back navigation, offline/reconnect, device sizes, background/lock screen behavior. External links open in the relevant system app. Camera/microphone capture and blob downloads are not implemented; background media, payments and external authentication require device verification. WebView does not itself guarantee data savings: measure Chrome versus full APK with identical flows. Standard browser caching and no extra background fetchers are used; website audio variants and resource optimization remain separate tasks.

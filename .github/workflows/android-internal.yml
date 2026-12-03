@@ -1,7 +1,7 @@
-name: Android internal APK
+name: Android full platform APK
 on:
   push:
-    branches: [feat/android-low-data-v1]
+    branches: [feat/android-full-platform]
     paths: ['android/**', '.github/workflows/android-internal.yml']
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: fackts-music-internal-debug
+          name: fackts-music-full-platform-beta
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7

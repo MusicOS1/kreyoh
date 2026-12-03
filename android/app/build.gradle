@@ -9,11 +9,11 @@ android {
     namespace 'ke.co.facktsafrica.music'
     compileSdk 35
     defaultConfig {
-        applicationId 'ke.co.facktsafrica.music'
+        applicationId 'ke.co.facktsafrica.music.app'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0-internal'
+        versionCode 2
+        versionName '0.2.0-beta'
         buildConfigField 'String', 'BASE_URL', '"' + origin.replaceAll('/$', '') + '"'
     }
     buildFeatures { buildConfig true }
@@ -22,3 +22,12 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+def brandRes = layout.buildDirectory.dir('generated/facktsBrand')
+def copyBrand = tasks.register('copyFacktsBrand', Copy) {
+    from rootProject.file('../public/branding/fackts-music-logo.png')
+    into brandRes.map { it.dir('drawable-nodpi') }
+    rename { 'fackts_music_logo.png' }
+}
+android.sourceSets.main.res.srcDir(brandRes)
+tasks.named('preBuild').configure { dependsOn(copyBrand) }
