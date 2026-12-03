@@ -1,4 +1,5 @@
 'use client';
+import {ANDROID_APK_URL} from "../../lib/androidDownload";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +15,7 @@ import type {
   WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './GlobalHeader.module.css';
-import {useAndroidDownloadVisibility,useEmbeddedAndroid} from '../useAndroidDownloadVisibility';
+import {useAndroidDownloadVisibility,useEmbeddedAndroid,markAndroidDownloadRequested} from '../useAndroidDownloadVisibility';
 export default function GlobalHeader({
   identity: initialIdentity = null,
   active = 'listener',
@@ -222,7 +223,7 @@ export default function GlobalHeader({
                     <Link prefetch={false} href="/">Public website</Link>
                     <Link prefetch={false} href="/settings">Settings</Link>
                     <Link prefetch={false} href="/help">Help</Link>
-                    {showAndroidDownload&&<Link prefetch={false} href="/android" onClick={() => setOpen(false)}>Download Android App</Link>}
+                    {showAndroidDownload&&<a href={ANDROID_APK_URL} onClick={()=>{markAndroidDownloadRequested();setOpen(false);}}>Download Android App</a>}
                   </div>
                   {!embeddedAndroid && !installed && (
                     <button

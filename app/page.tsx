@@ -130,8 +130,8 @@ export default async function PublicHomePage() {
           <div className="fm-v3-hero-actions">
             <Link prefetch={false} href="/listen" className="fm-v3-btn fm-v3-btn-primary">Explore the music <ArrowUpRight size={16} /></Link>
             <Link prefetch={false} href="/creators" className="fm-v3-btn fm-v3-btn-ghost">Meet the creators <ArrowUpRight size={16} /></Link>
+            <AndroidDownloadLink />
           </div>
-          <AndroidDownloadLink />
           <div className="fm-v3-hero-foot">
             <span>Built in Nairobi</span>
             <span>Creators first</span>

@@ -16,9 +16,9 @@ test('only eligible browsers show APK promotions',()=>{
  assert.equal(shouldShowAndroidDownload({...input,userAgent:webview}),false);
  assert.equal(shouldShowAndroidDownload({...input,userAgent:browser+' FacktsMusicAndroid'}),false);
 });
-test('actual download click marks preference, landing-page visit does not',()=>{
+test('actual download clicks mark preference',()=>{
  assert.match(read('components/AndroidApkFileLink.tsx'),/onClick=\{markAndroidDownloadRequested\}/);
- assert.doesNotMatch(read('components/AndroidDownloadLink.tsx'),/markAndroidDownloadRequested/);
+ assert.match(read('components/AndroidDownloadLink.tsx'),/onClick=\{markAndroidDownloadRequested\}/);
  assert.match(read('components/useAndroidDownloadVisibility.ts'),/localStorage\.setItem\(APK_DOWNLOAD_KEY,"1"\)/);
 });
 test('all prominent APK links obey the same visibility rule',()=>{
