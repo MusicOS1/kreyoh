@@ -87,8 +87,8 @@ export default function ArtistHomePremium({identity,profile,project,availablePro
          <span aria-hidden="true" className={styles.rowArrow}>↗</span>
        </Link>)}</div>}
    </section>}
-   <section id="your-insights" className={styles.insightsDisclosure}>
-     <Link className={styles.insightsSummary} href={insightsOpen?"/workspaces/artist#your-insights":"/workspaces/artist?period="+insightDays+"&insights=1#your-insights"}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>{insightsOpen?"⌃":"⌄"}</span></Link>
+   <section id="your-insights" className={styles.insightsDisclosure} data-open={insightsOpen}>
+     <Link className={styles.insightsSummary} aria-expanded={insightsOpen} href={insightsOpen?"/workspaces/artist#your-insights":"/workspaces/artist?period="+insightDays+"&insights=1#your-insights"}><span><h2>Your insights</h2><small>Releases, plays, followers, likes and comments</small></span><span aria-hidden="true" className={styles.insightsChevron}>{insightsOpen?"⌃":"⌄"}</span></Link>
      {insightsOpen&&<Suspense fallback={<p role="status" className={styles.trackingNote}>Loading verified artist insights…</p>}><ArtistInsightsContent insightDays={insightDays} hasProjects={hasProjects} projectHref={projectHref}/></Suspense>}
    </section>
  </main>;

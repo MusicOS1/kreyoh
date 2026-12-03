@@ -25,3 +25,5 @@ test('all prominent APK links obey the same visibility rule',()=>{
  for(const path of ['components/AndroidDownloadLink.tsx','components/PublicNavigationClient.tsx','components/ecosystem/GlobalHeader.tsx','components/ecosystem/EcosystemFrame.tsx'])assert.match(read(path),/useAndroidDownloadVisibility\(\)/,path);
  assert.match(read('components/ecosystem/ArtistHomePremium.tsx'),/<AndroidDownloadLink\/>/);
 });
+
+test('anonymous browser users can reach the APK landing page',()=>{assert.match(read('lib/supabase/proxy.ts'),/PUBLIC_ROUTES\s*=\s*\[[\s\S]*?"\/android"/);});
