@@ -1,0 +1,60 @@
+name: Build FACKTS Music Windows installer
+on:
+  push:
+    branches: [feat/windows-desktop-beta]
+    paths: ['windows/**', '.github/workflows/windows-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create official application icon
+        run: ./windows/build-icon.ps1
+      - name: Compile Windows desktop application
+        run: |
+          dotnet build windows/FacktsMusic.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed' }
+          $exe = 'windows/bin/Release/net48/FacktsMusic.exe'
+          if (!(Test-Path $exe)) { throw 'Missing desktop executable' }
+      - name: Compile installer
+        run: |
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (!$iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc windows/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Verify silent installation, application dependencies and uninstallation
+        run: |
+          $setup = (Resolve-Path 'windows/dist/FACKTS-Music-Windows-Setup.exe').Path
+          $target = Join-Path $env:RUNNER_TEMP 'FacktsDesktopTest'
+          $install = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$target",'/TASKS=') -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exit code $($install.ExitCode)" }
+          $exe = Join-Path $target 'FacktsMusic.exe'
+          if (!(Test-Path $exe)) { throw 'Installed executable missing' }
+          foreach ($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll')) {
+            if (!(Test-Path (Join-Path $target $name))) { throw "Missing $name" }
+          }
+          $smoke = Start-Process $exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) { throw "WebView2 dependency smoke test failed: $($smoke.ExitCode)" }
+          $uninstaller = Get-ChildItem $target -Filter 'unins*.exe' | Select-Object -First 1
+          if (!$uninstaller) { throw 'Uninstaller missing' }
+          $remove = Start-Process $uninstaller.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstall failed' }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  FACKTS-Music-Windows-Setup.exe" | Set-Content -Encoding ascii windows/dist/SHA256SUMS.txt
+          Write-Host "Installer SHA256: $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fackts-music-windows-setup
+          path: |
+            windows/dist/FACKTS-Music-Windows-Setup.exe
+            windows/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
