@@ -24,7 +24,7 @@ test("release metadata edits are admin-only, audited, and retain immutable media
 test("artwork replacement keeps the same release and previous R2 object",()=>{
  const action=source("app/admin/(control)/releases/coverActions.ts"),ui=source("components/AdminReleaseCoverReplacement.tsx");
  assert.match(action,/release_cover_replacement_prepared/);
- assert.match(action,/finalizeReleaseObject\(uploadKey,finalKey\)/);
+ assert.match(action,/finalizeReleaseObject\(uploadKey,finalKey,AbortSignal.timeout\(15000\)\)/);
  assert.match(action,/update\(\{cover_key:finalKey\}\)/);
  assert.doesNotMatch(action,/\.delete\(/);
  assert.match(ui,/uploadAdminCoverWithFallback/);

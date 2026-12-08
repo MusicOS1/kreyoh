@@ -2,12 +2,27 @@
 import {useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {uploadAdminCoverWithFallback} from "../lib/adminCoverUpload";
-import {prepareAdminCoverReplacement,finishAdminCoverReplacement} from "../app/admin/(control)/releases/coverActions";
+type Prepared={attemptId:string;uploadUrl:string;contentType:string};
+type Finished={message:string;coverVersion:string};
+async function coverRequest<T>(payload:Record<string,string>):Promise<T>{
+ const response=await fetch("/api/admin/releases/cover-replacement",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(55000)});
+ if(response.redirected)throw Error("Your session needs renewal. Sign in again before saving.");
+ const result=await response.json().catch(()=>null);
+ if(!response.ok||!result?.ok)throw Error(result?.error||"Artwork save could not be confirmed. Retry saving the same image.");
+ return result.value as T;
+}
 
 const fileTypes:Record<string,string>={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
 export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{releaseId:string;linked?:boolean}){
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[notice,setNotice]=useState("");
  const form=useRef<HTMLFormElement>(null),router=useRouter();
+ const [uploadedAttempt,setUploadedAttempt]=useState<string|null>(null),[savedVersion,setSavedVersion]=useState("");
+ async function finish(attemptId:string){
+  setNotice("Verifying and applying the artwork…");
+  const saved=await coverRequest<Finished>({action:"finish",release_id:releaseId,attempt_id:attemptId});
+  setNotice(saved.message);setSavedVersion(saved.coverVersion);setUploadedAttempt(null);form.current?.reset();setProgress(100);router.refresh();
+ }
+ async function retrySave(){if(busy||!uploadedAttempt)return;setBusy(true);try{await finish(uploadedAttempt);}catch(error){setNotice(error instanceof Error?error.message:"Artwork save not confirmed. Retry saving.");}finally{setBusy(false);}}
  if(linked)return <p className="fm-release-editor-note">For a project-linked release, replace cover artwork through the approved project release revision. This protects its existing sign-offs.</p>;
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(busy)return;
@@ -21,18 +36,16 @@ export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{r
    // Never send the image bytes through a Server Action; the browser uploads directly to R2.
    payload.delete("cover_file");
    payload.set("release_id",releaseId);payload.set("file_name",file.name);payload.set("file_size",String(file.size));
-   const prepared=await prepareAdminCoverReplacement(payload);
-   if(!prepared.ok)throw Error(prepared.error);
+   setUploadedAttempt(null);
+   const prepared=await coverRequest<Prepared>({action:"prepare",release_id:releaseId,file_name:file.name,file_size:String(file.size),reason:String(payload.get("reason")||""),rights:String(payload.get("rights")||"")});
    setNotice("Uploading the corrected artwork…");
    await uploadAdminCoverWithFallback({
-    releaseId,attemptId:prepared.value.attemptId,uploadUrl:prepared.value.uploadUrl,
-    file,type:prepared.value.contentType,onProgress:setProgress,
+    releaseId,attemptId:prepared.attemptId,uploadUrl:prepared.uploadUrl,
+    file,type:prepared.contentType,onProgress:setProgress,
     onFallback:()=>setNotice("Direct storage upload blocked. Using secure FACKTS upload instead…")
    });
-   setNotice("Verifying and applying the artwork…");
-   const finished=await finishAdminCoverReplacement(releaseId,prepared.value.attemptId);
-   if(!finished.ok)throw Error(finished.error);
-   setNotice(finished.value.message);form.current?.reset();setProgress(100);router.refresh();
+   setUploadedAttempt(prepared.attemptId);
+   await finish(prepared.attemptId);
   }catch(error){setNotice(error instanceof Error?error.message:"The old cover is still in place. Please retry.");}
   finally{setBusy(false);}
  }
@@ -44,6 +57,8 @@ export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{r
    <label>Reason for the artwork correction<textarea name="reason" minLength={10} maxLength={500} rows={2} required disabled={busy} placeholder="e.g. Artist requested updated approved release artwork"/></label>
    <label className="fm-release-editor-check"><input type="checkbox" name="rights" required disabled={busy}/> I confirm the replacement image is authorised by the artist or rights holder.</label>
    <button type="submit" disabled={busy}>{busy?"Replacing cover…":"Verify and replace cover"}</button>
+   {uploadedAttempt&&!busy&&<button type="button" onClick={retrySave}>Retry saving uploaded artwork</button>}
+   {savedVersion&&<figure><img alt="Saved release artwork" src={`/api/releases/${releaseId}/media?kind=cover&v=${encodeURIComponent(savedVersion)}`} width={160} height={160} style={{objectFit:"cover",borderRadius:8,maxWidth:"100%"}}/><figcaption>Saved artwork</figcaption></figure>}
    {busy&&<progress max={100} value={progress} aria-label="Cover upload progress"/>}
    {notice&&<p role="status">{notice}</p>}
   </form>
