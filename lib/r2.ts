@@ -188,12 +188,12 @@ export async function createR2PresignedUrl(
 }
 
 // Freeze a reviewed submission under a key that was never exposed in an upload URL.
-export async function finalizeReleaseObject(source: string, destination: string) {
+export async function finalizeReleaseObject(source: string, destination: string, signal?:AbortSignal) {
   const config = readR2Config();
   await createR2Client(config).send(new CopyObjectCommand({
     Bucket: config.bucket, Key: destination,
     CopySource: `${config.bucket}/${source.split('/').map(encodeURIComponent).join('/')}`,
-  }));
+  }),signal?{abortSignal:signal}:undefined);
 }
 
 // Multipart payloads travel from the browser straight to R2, never through Next.

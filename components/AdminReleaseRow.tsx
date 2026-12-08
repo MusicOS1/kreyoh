@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {createHash} from "node:crypto";
 import {ReleaseManagement} from "./ReleaseControls";
 import AdminReleaseAudioReplacement from "./AdminReleaseAudioReplacement";
 import AdminReleaseDetailsEditor from "./AdminReleaseDetailsEditor";
@@ -8,9 +9,10 @@ import AdminDraftReview from "./AdminDraftReview";
 /** The same moderation and metadata tools are available in a stack or in the flat queue. */
 export default function AdminReleaseRow({release}:{release:any}){
  const date=new Date(release.release_at);
+ const coverUrl=release.cover_key?"/api/releases/"+release.id+"/media?kind=cover&v="+createHash("sha256").update(release.cover_key).digest("hex").slice(0,16):null;
  return <details className="fm-release-item" id={"release-"+release.id}>
   <summary className="fm-release-summary">
-   <span className="fm-release-thumb" style={release.cover_key?{backgroundImage:"url(/api/releases/"+release.id+"/media?kind=cover)"}:undefined} aria-hidden="true">♫</span>
+   <span className="fm-release-thumb" style={coverUrl?{backgroundImage:"url("+coverUrl+")"}:undefined} aria-hidden="true">♫</span>
    <span className="fm-release-row-copy">
     <strong title={release.title}>{release.title}</strong>
     <span className="fm-release-artist" title={release.artist_name}>{release.artist_name}</span>
@@ -26,7 +28,7 @@ export default function AdminReleaseRow({release}:{release:any}){
     <p>{release.artist_name} · {release.collection||"Single"} · {release.status} · Release {date.toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}</p>
    </div>
    <div className="fm-release-preview">
-    <span className="fm-release-preview-art" style={release.cover_key?{backgroundImage:"url(/api/releases/"+release.id+"/media?kind=cover)"}:undefined} aria-hidden="true">♫</span>
+    <span className="fm-release-preview-art" style={coverUrl?{backgroundImage:"url("+coverUrl+")"}:undefined} aria-hidden="true">♫</span>
     <div className="fm-release-preview-info">
      <audio controls preload="none" src={"/api/releases/"+release.id+"/media"}/>
      {release.description&&<p className="preserve-lines">{release.description}</p>}
