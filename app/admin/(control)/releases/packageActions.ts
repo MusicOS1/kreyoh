@@ -3,7 +3,7 @@ import {revalidatePath} from "next/cache";
 import {requireControlRoomPermission} from "../../../../lib/controlRoom";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 
-export const releaseFormats=["project","ep","mixtape","album","lp"] as const;
+const releaseFormats=["project","ep","mixtape","album","lp"] as const;
 export type ReleaseFormat=(typeof releaseFormats)[number];
 export type PackageFormatState={ok:boolean;message:string};
 
