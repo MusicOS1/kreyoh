@@ -1,5 +1,6 @@
 "use client";
 import {useActionState,useState,useRef,useEffect} from 'react';
+import {releasePath} from '../lib/releaseLinks';
 import {backgroundInteraction,backgroundFormAction} from '../lib/backgroundInteraction';
 
 export function ReleaseManagement({id,status:initialStatus,owner=false}:{id:string;status:string;owner?:boolean}){
@@ -22,8 +23,8 @@ export function VoteButton({id,voted,own=false}:{id:string;voted:boolean;own?:bo
  }
  return <div><button type="button" disabled={pending||own} aria-busy={pending} aria-pressed={selected} onClick={()=>void vote()}>{own?'Your release':selected?'Voted ✓ · Undo':'Vote this week'}</button>{notice&&<p role="status">{notice}</p>}</div>;
 }
-export function ShareRelease({id,title}:{id:string;title:string}){
- const[notice,setNotice]=useState('');return <><button type="button" aria-label={`Share ${title}`} onClick={async()=>{const url=`${window.location.origin}/billboard/${id}`;try{if(navigator.share){await navigator.share({title,url});return;}await navigator.clipboard.writeText(url);setNotice('Link copied.');}catch(error){if(error instanceof Error&&error.name==='AbortError')return;setNotice(url);}}}>↗ Share</button>{notice&&<small role="status">{notice}</small>}</>;
+export function ShareRelease({id,title,publicSlug}:{id:string;title:string;publicSlug?:string|null}){
+ const[notice,setNotice]=useState('');return <><button type="button" aria-label={`Share ${title}`} onClick={async()=>{const url=`${window.location.origin}${releasePath({id,public_slug:publicSlug})}`;try{if(navigator.share){await navigator.share({title,url});return;}await navigator.clipboard.writeText(url);setNotice('Link copied.');}catch(error){if(error instanceof Error&&error.name==='AbortError')return;setNotice(url);}}}>↗ Share</button>{notice&&<small role="status">{notice}</small>}</>;
 }
 
 export function ReleaseVoteCount({id,count}:{id:string;count:number}){

@@ -1,5 +1,6 @@
 "use client";
 import type {DiscoveryItem} from '../lib/discoveryContent';
+import {releasePath} from "../lib/releaseLinks";
 import type {MusicArtist} from '../lib/musicArtistsTypes';
 import {creditedToArtist,releaseHasArtist} from '../lib/releaseArtistMatch';
 import type {FanHeroConfig,FanHeroArea} from '../lib/fanHeroConfig';
@@ -19,7 +20,7 @@ import StreamTrackRow from './streaming/StreamTrackRow';
 import ArtistDiscovery from './ArtistDiscovery';
 import {moveQueueTrack} from '../lib/playerQueue';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
-type Release={attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;collection:string;description?:string;has_cover:boolean;release_at:string;votes:number;genre?:string};
+type Release={public_slug?:string|null;attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;collection:string;description?:string;has_cover:boolean;release_at:string;votes:number;genre?:string};
 type Item={kind:string;item_id:string;label:string;track_ids:string[];updated_at:string};
 export default function ListenerExperience({releases,userId,name,initialTab='For You',initialLibrary=[],votedIds=[],unread=0,editorial=[],loadWarning,heroSettings,artistsDirectory=[],featuredArtistId="",showFanNav=true}:{releases:Release[];userId?:string;name?:string;initialTab?:string;initialLibrary?:Item[];votedIds?:string[];unread?:number;editorial?:DiscoveryItem[];loadWarning?:string;heroSettings?:Record<FanHeroArea,FanHeroConfig>;artistsDirectory?:MusicArtist[];featuredArtistId?:string;showFanNav?:boolean}){
  const[tab,setTab]=useState(initialTab),[artistFocusId,setArtistFocusId]=useState<string|null>(null),[query,setQuery]=useState(''),[library,setLibrary]=useState(initialLibrary),[notice,setNotice]=useState(''),[pendingItems,setPendingItems]=useState<Set<string>>(()=>new Set()),[playlistName,setPlaylistName]=useState(''),[playlistId,setPlaylistId]=useState('');
@@ -263,7 +264,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
     <div className="fs-rail-song"><strong>{currentRelease.title}</strong>
      {activeArtist?<button type="button" onClick={()=>openArtist(activeArtist.id)}>{currentRelease.artist_name} ↗</button>:<span>{currentRelease.artist_name}</span>}
     </div>
-    <Link href={"/billboard/"+currentRelease.id} className="fs-rail-link">Song details &amp; comments <ArrowUpRight size={16}/></Link>
+    <Link href={releasePath(currentRelease)} className="fs-rail-link">Song details &amp; comments <ArrowUpRight size={16}/></Link>
    </>:<><div className="fs-rail-heading">YOUR NEXT DISCOVERY</div>
      <p className="fs-rail-intro">Meet the people behind the sound.</p>
      {artistHighlights.slice(0,4).map(a=><button type="button" className="fs-rail-artist" key={a.id} onClick={()=>openArtist(a.id)}>

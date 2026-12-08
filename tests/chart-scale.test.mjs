@@ -37,13 +37,13 @@ test('Billboard retains the entire searchable queue and ranks across catalogue p
    return {data:ids.includes(last)?[{release_id:last,plays:'9'}]:[]};
   }
  };
- const {chart}=load('community.ts',{'./recordReads':load('recordReads.ts'),'./supabase/admin':{createAdminClient:()=>admin}});
+ const {chart}=load('community.ts',{'./recordReads':load('recordReads.ts'),'./releaseLinks':load('releaseLinks.ts'),'./supabase/admin':{createAdminClient:()=>admin}});
  const result=await chart();
  assert.deepEqual(ranges,[0,1000,2000]);
  assert.ok(Math.max(...rpcSizes,...linkSizes)<=100);
  assert.deepEqual(linkSizes,rpcSizes);
  assert.equal(result.length,rows.length);assert.equal(new Set(result.map(r=>r.id)).size,rows.length);
- assert.deepEqual(result[0],{...rows.at(-1),plays:9,attributed_artist_profile_id:'artist'});
+ assert.deepEqual(result[0],{...rows.at(-1),public_slug:'release-2150',plays:9,attributed_artist_profile_id:'artist'});
  assert.equal(result[1].id,rows[0].id);assert.equal(result[1].plays,0);
  ranges.length=0;rpcSizes.length=0;linkSizes.length=0;
  const compact=await chart({summary:true});
