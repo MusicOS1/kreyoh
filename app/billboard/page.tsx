@@ -29,7 +29,7 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
  const ranks=new Map(releases.map((r,index)=>[r.id,index+1]));
  const page=chartPage(filtered.length,params.page);
  const entries:ChartEntry[]=filtered.slice(page.offset,page.offset+page.size).map(r=>({
-  id:r.id,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
+  id:r.id,public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
   collection:r.collection,has_cover:r.has_cover,votes:r.votes,plays:r.plays,explicit:r.explicit,debut:r.debut,
   release_at:r.release_at,position:ranks.get(r.id)!
  }));

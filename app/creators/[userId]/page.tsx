@@ -3,6 +3,7 @@ import AppShell from "../../../components/AppShell";
 import ReleaseAudienceActions from "../../../components/ReleaseAudienceActions";
 import {viewer,chart} from "../../../lib/community";
 import Link from "next/link";
+import {releasePath} from "../../../lib/releaseLinks";
 import PublicNavigation from "../../../components/PublicNavigation";
 import PublicFooter from "../../../components/PublicFooter";
 import "../../streaming-public.css";
@@ -40,10 +41,10 @@ export default async function PublicCreatorPage({params}:{params:Promise<{userId
   <nav className="fm-mixtape-profile-nav" aria-label="Artist profile sections"><a href="#artist-music">Music</a><a href="#artist-story">About</a><a href="#artist-credits">Credits</a></nav>
   <section id="artist-music" className="fm-creator-published panel" aria-label="Official FACKTS releases"><div className="creator-section-heading"><span className="eyebrow">RELEASED ON FACKTS MUSIC</span><h2>Music</h2></div>
     {verifiedReleases.length?<div className="fm-creator-published-list">{verifiedReleases.map(song=><article key={song.id}>
-     <Link className="fm-creator-release-art" href={"/billboard/"+song.id} aria-label={"View "+song.title}>{song.has_cover?<img src={"/api/releases/"+song.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</Link>
+     <Link className="fm-creator-release-art" href={releasePath(song)} aria-label={"View "+song.title}>{song.has_cover?<img src={"/api/releases/"+song.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</Link>
      <div><strong>{song.title}</strong><small>{song.collection||"Single"}</small><span>{song.genre||"Independent music"}</span></div>
      <ReleaseAudienceActions releaseId={song.id} artistId={profile.id} userId={sessionUser?.id} listenOnly/>
-     <Link href={"/billboard/"+song.id}>Open ↗</Link>
+     <Link href={releasePath(song)}>Open ↗</Link>
     </article>)}</div>:<p className="fm-creator-empty-releases">No published FACKTS releases yet. Once this artist's music is approved, it will appear here automatically.</p>}
    </section>
   {!!photos.length&&<section className="creator-photo-catalog"><div className="creator-section-heading"><span className="eyebrow">MEDIA</span><h2>Photo catalogue</h2></div><div>{photos.map((photo:string,index:number)=><img src={photo} alt={`${name} ${index+1}`} key={photo}/>)}</div></section>}

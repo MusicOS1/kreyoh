@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import {releasePath} from "../lib/releaseLinks";
 import {useListening} from "./ListeningProvider";
 import {PlayIcon,ArrowUpRight} from "./Icons";
 import MusicPlayCount from "./MusicPlayCount";
 import {VoteButton,ShareRelease,ReleaseVoteCount} from "./ReleaseControls";
 
-export type ChartEntry={id:string;artist_id:string;title:string;artist_name:string;collection:string|null;
+export type ChartEntry={id:string;public_slug?:string|null;artist_id:string;title:string;artist_name:string;collection:string|null;
  has_cover:boolean;votes:number;plays?:number|null;explicit?:boolean;debut?:boolean;release_at:string;position:number};
 type QueueEntry=Pick<ChartEntry,"id"|"title"|"artist_name"|"has_cover">;
 type Props={entries:ChartEntry[];catalogue:QueueEntry[];savedIds:string[];allCount:number;userId?:string;votedIds:string[];featured:boolean};
@@ -14,8 +15,8 @@ const cover=(r:ChartEntry)=>"/api/releases/"+encodeURIComponent(r.id)+"/media?ki
 function ChartActions({r,userId,voted}:{r:ChartEntry;userId?:string;voted:boolean}){
  return <div className="fc-chart-actions">
   {userId?<VoteButton id={r.id} voted={voted} own={userId===r.artist_id}/>:
-   <Link prefetch={false} href={"/login?next="+encodeURIComponent("/billboard/"+r.id)}>Sign in to vote</Link>}
-  <ShareRelease id={r.id} title={r.title}/>
+   <Link prefetch={false} href={"/login?next="+encodeURIComponent(releasePath(r))}>Sign in to vote</Link>}
+  <ShareRelease id={r.id} title={r.title} publicSlug={r.public_slug}/>
  </div>;
 }
 export default function BillboardChart({entries,catalogue,savedIds,allCount,userId,votedIds,featured}:Props){
@@ -33,7 +34,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
      <button type="button" className="fc-art-play" onClick={()=>play(r.id,catalogue,savedIds)} aria-label={"Play "+r.title}>
       <PlayIcon size={22}/></button>
     </div>
-    <div className="fc-podium-text"><Link prefetch={false} href={"/billboard/"+r.id}><h2>{r.title}</h2></Link><p>{r.artist_name}</p>
+    <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artist_name}</p>
      <div className="fc-rank-stats"><span><MusicPlayCount id={r.id} count={r.plays}/></span><span><ReleaseVoteCount id={r.id} count={r.votes}/> this week</span></div></div>
     <ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>
    </article>)}
@@ -49,12 +50,12 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
       {r.has_cover?<img src={cover(r)} alt="" loading="lazy" decoding="async"/>:<span>♫</span>}
       <span className="fc-cover-play"><PlayIcon size={19}/></span>
      </button>
-     <div className="fc-chart-song-title"><Link prefetch={false} href={"/billboard/"+r.id}><strong>{r.title}</strong></Link>
+     <div className="fc-chart-song-title"><Link prefetch={false} href={releasePath(r)}><strong>{r.title}</strong></Link>
       <span>{r.artist_name}</span>{r.collection&&<small>{r.collection}</small>}</div>
     </div>
     <div className="fc-row-votes"><strong><MusicPlayCount id={r.id} count={r.plays}/></strong><small><ReleaseVoteCount id={r.id} count={r.votes}/> votes</small></div>
     <div className="fc-row-actions"><ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>
-      <Link prefetch={false} className="fc-song-more" href={"/billboard/"+r.id} aria-label={"Details for "+r.title}><ArrowUpRight size={17}/></Link></div>
+      <Link prefetch={false} className="fc-song-more" href={releasePath(r)} aria-label={"Details for "+r.title}><ArrowUpRight size={17}/></Link></div>
    </article>)}
    {!entries.length&&<div className="fc-no-results">No matching releases. <Link prefetch={false} href="/billboard">View the full chart</Link>.</div>}
    {featured&&stars.length===entries.length&&stars.length>0&&<p className="fc-all-featured">All ranked songs are shown above.</p>}
