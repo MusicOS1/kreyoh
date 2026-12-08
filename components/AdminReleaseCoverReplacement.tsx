@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {uploadAdminCoverWithFallback} from "../lib/adminCoverUpload";
+import {prepareCoverArtwork,coverFileType,coverSizeLabel,COVER_UPLOAD_BYTES} from "../lib/prepareCoverArtwork";
 type Prepared={attemptId:string;uploadUrl:string;contentType:string};
 type Finished={message:string;coverVersion:string};
 async function coverRequest<T>(payload:Record<string,string>):Promise<T>{
@@ -12,15 +13,14 @@ async function coverRequest<T>(payload:Record<string,string>):Promise<T>{
  return result.value as T;
 }
 
-const fileTypes:Record<string,string>={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
 export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{releaseId:string;linked?:boolean}){
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[notice,setNotice]=useState("");
  const form=useRef<HTMLFormElement>(null),router=useRouter();
- const [uploadedAttempt,setUploadedAttempt]=useState<string|null>(null),[savedVersion,setSavedVersion]=useState("");
+ const [uploadedAttempt,setUploadedAttempt]=useState<string|null>(null),[savedVersion,setSavedVersion]=useState(""),[fileInfo,setFileInfo]=useState("");
  async function finish(attemptId:string){
   setNotice("Verifying and applying the artwork…");
   const saved=await coverRequest<Finished>({action:"finish",release_id:releaseId,attempt_id:attemptId});
-  setNotice(saved.message);setSavedVersion(saved.coverVersion);setUploadedAttempt(null);form.current?.reset();setProgress(100);router.refresh();
+  setNotice(saved.message);setSavedVersion(saved.coverVersion);setUploadedAttempt(null);form.current?.reset();setFileInfo("");setProgress(100);router.refresh();
  }
  async function retrySave(){if(busy||!uploadedAttempt)return;setBusy(true);try{await finish(uploadedAttempt);}catch(error){setNotice(error instanceof Error?error.message:"Artwork save not confirmed. Retry saving.");}finally{setBusy(false);}}
  if(linked)return <p className="fm-release-editor-note">For a project-linked release, replace cover artwork through the approved project release revision. This protects its existing sign-offs.</p>;
@@ -28,20 +28,21 @@ export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{r
   event.preventDefault();if(busy)return;
   const node=event.currentTarget,file=node.querySelector<HTMLInputElement>('input[name="cover_file"]')?.files?.[0];
   if(!file){setNotice("Choose the corrected cover artwork.");return;}
-  const ext=file.name.split(".").pop()?.toLowerCase()||"";
-  if(!fileTypes[ext]||file.size<1||file.size>10*1024*1024){setNotice("Choose JPG, PNG or WebP up to 10 MB.");return;}
-  setBusy(true);setProgress(0);setNotice("Authorising cover replacement…");
+  if(!coverFileType(file.name)||file.size<1){setNotice("Choose a valid, non-empty JPG, PNG or WebP.");return;}
+  const payload=new FormData(node);
+  setBusy(true);setProgress(0);setNotice(file.size>COVER_UPLOAD_BYTES?"Preparing large artwork for upload…":"Authorising cover replacement…");
   try{
-   const payload=new FormData(node);
+   const preparedFile=await prepareCoverArtwork(file);
+   if(preparedFile!==file)setFileInfo(coverSizeLabel(file.size)+" → "+coverSizeLabel(preparedFile.size)+" · optimized without cropping. Your original file is unchanged.");
    // Never send the image bytes through a Server Action; the browser uploads directly to R2.
    payload.delete("cover_file");
-   payload.set("release_id",releaseId);payload.set("file_name",file.name);payload.set("file_size",String(file.size));
+   payload.set("release_id",releaseId);payload.set("file_name",preparedFile.name);payload.set("file_size",String(preparedFile.size));
    setUploadedAttempt(null);
-   const prepared=await coverRequest<Prepared>({action:"prepare",release_id:releaseId,file_name:file.name,file_size:String(file.size),reason:String(payload.get("reason")||""),rights:String(payload.get("rights")||"")});
+   const prepared=await coverRequest<Prepared>({action:"prepare",release_id:releaseId,file_name:preparedFile.name,file_size:String(preparedFile.size),reason:String(payload.get("reason")||""),rights:String(payload.get("rights")||"")});
    setNotice("Uploading the corrected artwork…");
    await uploadAdminCoverWithFallback({
     releaseId,attemptId:prepared.attemptId,uploadUrl:prepared.uploadUrl,
-    file,type:prepared.contentType,onProgress:setProgress,
+    file:preparedFile,type:prepared.contentType,onProgress:setProgress,
     onFallback:()=>setNotice("Direct storage upload blocked. Using secure FACKTS upload instead…")
    });
    setUploadedAttempt(prepared.attemptId);
@@ -53,7 +54,9 @@ export default function AdminReleaseCoverReplacement({releaseId,linked=false}:{r
   <summary>Replace cover artwork</summary>
   <form ref={form} onSubmit={submit}>
    <p>Use a corrected artist-approved image. This preserves the song ID, recording, comments, likes and listening statistics.</p>
-   <label>Corrected image<input type="file" name="cover_file" accept=".jpg,.jpeg,.png,.webp" required disabled={busy}/></label>
+   <label>Corrected image<input type="file" name="cover_file" accept=".jpg,.jpeg,.png,.webp" required disabled={busy} onChange={event=>{const chosen=event.target.files?.[0];setNotice("");setFileInfo(chosen?coverSizeLabel(chosen.size)+(chosen.size>COVER_UPLOAD_BYTES?" · will be optimized automatically before uploading":" · ready to upload"):"");}}/></label>
+   <p className="fm-release-editor-note">JPG, PNG or WebP. Larger images are automatically optimized to fit the 10 MB storage limit. No cropping.</p>
+   {fileInfo&&<p role="status">{fileInfo}</p>}
    <label>Reason for the artwork correction<textarea name="reason" minLength={10} maxLength={500} rows={2} required disabled={busy} placeholder="e.g. Artist requested updated approved release artwork"/></label>
    <label className="fm-release-editor-check"><input type="checkbox" name="rights" required disabled={busy}/> I confirm the replacement image is authorised by the artist or rights holder.</label>
    <button type="submit" disabled={busy}>{busy?"Replacing cover…":"Verify and replace cover"}</button>
