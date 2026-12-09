@@ -81,8 +81,10 @@ export async function POST(request: Request, context: { params: Promise<{ action
         case 'conversation': {
           const snapshot=await conversationSnapshot(input.other,input.before);
           if(!snapshot) return Response.json({ok:false,error:'Conversation unavailable.'},{status:403,headers});
-          if(!input.before&&snapshot.messages.some(message=>message.sender_id===input.other&&!message.read_at))await markConversationRead(input.other);
-          value={messages:snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked};break;
+          const unread=!input.before?snapshot.messages.filter(message=>message.sender_id===input.other&&!message.read_at).map(message=>message.id):[];
+          const readAt=unread.length?await markConversationRead(input.other,unread):null;
+          const readIds=new Set(unread);
+          value={messages:readAt?snapshot.messages.map(message=>readIds.has(message.id)?{...message,read_at:readAt}:message):snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked,markedRead:!!readAt};break;
         }
         case 'notificationRead': {
           if(input.id!==undefined&&(typeof input.id!=='string'||!uuidPattern.test(input.id)))throw new Error('Invalid notification');

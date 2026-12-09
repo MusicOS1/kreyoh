@@ -22,7 +22,7 @@ export async function notifyUser(
     entity_id: input.entityId || null,
   }).select('id').single();
   if (error) throw new Error(error.message);
-  if(data?.id)after(()=>sendAndroidPush({recipient:input.userId,eventId:data.id}));
+  if(data?.id&&input.type!=='chat_message')after(()=>sendAndroidPush({recipient:input.userId,eventId:data.id}));
 }
 
 export async function notifyProjectMembers(
@@ -60,5 +60,5 @@ export async function notifyProjectMembers(
   if (!rows.length) return;
   const { data:inserted,error: insertError } = await admin.from("notifications").insert(rows).select("id,user_id");
   if (insertError) throw new Error(insertError.message);
-  if(inserted?.length)after(async()=>{await Promise.allSettled(inserted.map((row:any)=>sendAndroidPush({recipient:row.user_id,eventId:row.id})));});
+  if(inserted?.length&&input.type!=='chat_message')after(async()=>{await Promise.allSettled(inserted.map((row:any)=>sendAndroidPush({recipient:row.user_id,eventId:row.id})));});
 }

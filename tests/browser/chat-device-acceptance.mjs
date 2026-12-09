@@ -12,6 +12,7 @@ const {server,state}=mockSupabase({handleRest:({req,res,url,send,state,table})=>
  rows.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
  if(req.headers.prefer?.includes('count=exact')||req.method==='HEAD')res.setHeader('Content-Range',rows.length?`0-${rows.length-1}/${rows.length}`:'*/0');
  if(req.method==='HEAD'){send(200);return true;}
+ if(url.searchParams.has('offset'))rows=rows.slice(Number(url.searchParams.get('offset')));
  if(url.searchParams.has('limit'))rows=rows.slice(0,Number(url.searchParams.get('limit')));
  send(200,req.headers.accept?.includes('application/vnd.pgrst.object+json')?rows[0]||null:rows);return true;
 }});
@@ -64,6 +65,21 @@ try{
  assert.equal(await page.locator('.fm-message-popup:visible a').getAttribute('href'),target);
  console.log('PASS actual incoming message appeared and WebAudio oscillator started; physical speaker output not measured');
  await page.getByRole('link',{name:'Back to conversations'}).click();await page.waitForURL(origin+'/messages');
+ // The list must update without a manual reload, count every incoming unread message
+ // and clear only the opened conversation.
+ await page.waitForResponse(r=>r.url().endsWith('/api/message-alerts')&&r.status()===200,{timeout:16000});
+ const id3='77777777-7777-4777-8777-777777777773',id4='77777777-7777-4777-8777-777777777774';
+ state.messages.push({id:id3,body:'Unread message one',sender_id:peer,recipient_id:userId,created_at:new Date().toISOString(),read_at:null},{id:id4,body:'Unread message two',sender_id:peer,recipient_id:userId,created_at:new Date(Date.now()+1000).toISOString(),read_at:null});
+ const thread=page.locator('.fm-inbox-thread').filter({hasText:'Unread message two'});
+ await thread.waitFor({timeout:22000});
+ await thread.getByLabel('2 unread messages').waitFor();
+ await thread.click();await page.waitForURL(origin+target);
+ await page.waitForFunction(()=>document.querySelector('.fm-chat-timeline')?.textContent?.includes('Unread message two'));
+ await page.waitForTimeout(1800);
+ await page.getByRole('link',{name:'Back to conversations'}).click();await page.waitForURL(origin+'/messages');
+ await page.locator('.fm-inbox-thread').filter({hasText:'Unread message two'}).waitFor();
+ await page.waitForFunction(()=>!document.querySelector('.fm-inbox-thread.has-unread'));
+ console.log('PASS conversation list updates, counts both unread messages, and clears badge after reading');
  await page.goto(origin+target);await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
  assert.equal(await page.locator('.fm-chat-timeline:visible').evaluate(e=>getComputedStyle(e).backgroundImage),background);
  console.log('PASS wallpaper restored after leaving and reopening chat');

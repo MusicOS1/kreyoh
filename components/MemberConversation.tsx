@@ -40,10 +40,10 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
    do{
     queued.current=false;const current=++revision.current;
     try{
-     const next=await backgroundInteraction<Snapshot>('conversation',{other,before});
+     const next=await backgroundInteraction<Snapshot&{markedRead?:boolean}>('conversation',{other,before});
      if(alive.current&&current===revision.current){
       setSnapshot(previous=>previous.disabled===next.disabled&&previous.blocked===next.blocked&&previous.messages.length===next.messages.length&&previous.messages.every((m,i)=>m.id===next.messages[i].id&&m.read_at===next.messages[i].read_at&&m.body===next.messages[i].body)?previous:next);
-      setError('');
+      setError('');if(next.markedRead)window.dispatchEvent(new Event('fm-notification-read'));
      }
     }catch{if(alive.current&&current===revision.current)setError('Messages could not be refreshed. Reconnect to retry.');}
    }while(queued.current&&alive.current);
@@ -53,7 +53,7 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
   alive.current=true;
   const visible=()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh(true);};
   // Initial messages were already rendered by the server. Avoid a duplicate full query on mount.
-  const first=setTimeout(()=>{if(!before)void refresh();},1000);
+  const first=setTimeout(()=>{if(!before&&document.visibilityState==='visible')void refresh();},1000);
   const timer=setInterval(()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh();},15000);
   window.addEventListener('fm-new-message',visible);window.addEventListener('online',visible);document.addEventListener('visibilitychange',visible);
   return()=>{alive.current=false;revision.current++;clearTimeout(first);clearInterval(timer);window.removeEventListener('fm-new-message',visible);window.removeEventListener('online',visible);document.removeEventListener('visibilitychange',visible);};
