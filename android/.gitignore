@@ -3,3 +3,11 @@
 local.properties
 *.jks
 *.keystore
+
+*.p12
+*.pfx
+*.pk8
+*.key
+*.keystore.b64
+signing.properties
+key.properties
