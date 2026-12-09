@@ -13,7 +13,7 @@ const choices:{id:ChatWallpaper;name:string;description:string}[]=[
 export default function ChatAppearanceControl(){
  const conversation=useConversation();
  const[open,setOpen]=useState(false),[error,setError]=useState("");
- const[saving,setSaving]=useState(false);const savingLock=useRef(false);
+ const[saving,setSaving]=useState(false),[preview,setPreview]=useState<string|null>(null),[notice,setNotice]=useState("");const savingLock=useRef(false);
  const root=useRef<HTMLDivElement>(null),upload=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   if(!open)return;
@@ -31,20 +31,21 @@ export default function ChatAppearanceControl(){
   finally{savingLock.current=false;setSaving(false);}
  }
  async function choosePhoto(event:ChangeEvent<HTMLInputElement>){
-  const file=event.target.files?.[0];event.target.value="";
+  const file=event.target.files?.[0];event.target.value="";setNotice("");
   if(!file||savingLock.current)return;
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8*1024*1024){
-   setError("Choose a JPG, PNG or WebP photo under 8 MB.");return;
+  if((file.type&&!["image/jpeg","image/png","image/webp"].includes(file.type))||file.size>12*1024*1024){
+   setError("Choose a JPG, PNG or WebP photo under 12 MB.");return;
   }
   savingLock.current=true;setSaving(true);setError("");
-  const source=URL.createObjectURL(file);
+  
   try{
+   const source=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Could not read this photo."));reader.readAsDataURL(file);});
    const picture=new Image();
    await new Promise<void>((resolve,reject)=>{
     picture.onload=()=>resolve();picture.onerror=()=>reject(new Error("Photo could not be opened."));
     picture.src=source;
    });
-   const scale=Math.min(1,1000/Math.max(picture.naturalWidth,picture.naturalHeight));
+   const scale=Math.min(1,720/Math.max(picture.naturalWidth,picture.naturalHeight));
    const canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.round(picture.naturalWidth*scale));
    canvas.height=Math.max(1,Math.round(picture.naturalHeight*scale));
@@ -52,13 +53,18 @@ export default function ChatAppearanceControl(){
    if(!context)throw Error("Photo processing is unavailable.");
    context.fillStyle="#0b0b0b";context.fillRect(0,0,canvas.width,canvas.height);
    context.drawImage(picture,0,0,canvas.width,canvas.height);
-   let image=canvas.toDataURL("image/jpeg",0.70);
-   if(image.length>550_000)image=canvas.toDataURL("image/jpeg",0.45);
-   if(image.length>900_000)throw Error("Try a smaller photo for your chat background.");
-   if(!await conversation?.setAppearance({wallpaper:"custom",image}))throw Error("Could not save this photo on your device. Free some storage and retry.");
-   setError("");setOpen(false);
+   let image=canvas.toDataURL("image/jpeg",0.65);
+   if(image.length>250_000)image=canvas.toDataURL("image/jpeg",0.45);
+   if(image.length>500_000)throw Error("Try a smaller photo for your chat background.");
+   setPreview(image);setOpen(true);setError("");
   }catch(err){setError(err instanceof Error?err.message:"Photo could not be applied.");}
-  finally{URL.revokeObjectURL(source);savingLock.current=false;setSaving(false);}
+  finally{savingLock.current=false;setSaving(false);}
+ }
+ async function applyPhoto(){
+  if(!preview||savingLock.current||!conversation)return;savingLock.current=true;setSaving(true);setError("");
+  try{if(!await conversation.setAppearance({wallpaper:"custom",image:preview}))throw Error("Could not save this photo on your device. Free some storage and retry.");setPreview(null);setNotice("Background saved on this device.");}
+  catch(err){setError(err instanceof Error?err.message:"Could not save background.");}
+  finally{savingLock.current=false;setSaving(false);}
  }
  return <div ref={root} className="fm-chat-appearance">
   <button type="button" className="fm-chat-appearance-trigger" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-haspopup="dialog" aria-label="Change chat background" title="Chat background">◈</button>
@@ -70,7 +76,7 @@ export default function ChatAppearanceControl(){
    {conversation?.appearance.image&&<button type="button" className="fm-chat-use-photo" disabled={saving} onClick={()=>void select("custom")}>Use my saved photo</button>}
    <input ref={upload} className="sr-only" tabIndex={-1} type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} aria-label="Upload a chat background photo"/>
    <button type="button" className="fm-chat-upload-wallpaper" disabled={saving} onClick={()=>upload.current?.click()}>{saving?"Saving background…":"+ Choose photo from phone"}</button>
-   <p className="fm-chat-wallpaper-note">Saved privately on this device for this chat. Photos are not sent to FACKTS.</p>
+   {preview&&<div className="fm-chat-photo-preview"><img src={preview} alt="Selected chat background preview"/><button type="button" disabled={saving} onClick={()=>void applyPhoto()}>Save background</button></div>}{notice&&<p role="status" className="fm-chat-wallpaper-note">{notice}</p>}<p className="fm-chat-wallpaper-note">Saved privately on this device for this chat. Photos are not sent to FACKTS.</p>
    {saving&&<p role="status">Saving your background…</p>}{error&&<p role="alert" className="fm-chat-appearance-error">{error}</p>}
   </section>}
  </div>;

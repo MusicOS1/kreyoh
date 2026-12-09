@@ -25,7 +25,7 @@ export default function ChatTimeline({messages:initialMessages,viewerId,otherNam
   let previousDay="";
   const wallpaper=conversation?.appearance.wallpaper||"studio";
   const photo=wallpaper==="custom"?conversation?.appearance.image:undefined;
-  return <section ref={scrollRef} className={"fm-chat-timeline fm-wallpaper-"+wallpaper} style={photo?{backgroundImage:"linear-gradient(rgba(4,4,4,.40),rgba(4,4,4,.50)),url("+JSON.stringify(photo)+")",backgroundSize:"cover",backgroundPosition:"center"}:undefined} aria-label={"Conversation with "+otherName} aria-live="polite" aria-relevant="additions">
+  return <section ref={scrollRef} className={"fm-chat-timeline fm-wallpaper-"+wallpaper} style={photo?{backgroundImage:"linear-gradient(rgba(4,4,4,.35),rgba(4,4,4,.45)),url("+JSON.stringify(photo)+")",backgroundSize:"cover",backgroundPosition:"center",backgroundAttachment:"local"}:undefined} aria-label={"Conversation with "+otherName} aria-live="polite" aria-relevant="additions">
     {!messages.length&&<div className="fm-chat-empty"><span aria-hidden="true">✦</span><strong>Every connection starts somewhere.</strong><p>Send your first message and start a conversation about the music.</p></div>}
     {messages.map(message=>{
       const mine=message.sender_id===viewerId,day=dayKey(message.created_at);
@@ -33,7 +33,7 @@ export default function ChatTimeline({messages:initialMessages,viewerId,otherNam
       return <div className="fm-chat-message-group" key={message.id}>
         {showDay&&<div className="fm-chat-day"><span>{day}</span></div>}
         <div className={"fm-chat-message-row"+(mine?" is-mine":"")}>
-          {!mine&&<span className="fm-chat-sender-avatar" aria-hidden="true">{avatarUrl?<img src={avatarUrl} alt=""/>:initials(otherName)}</span>}
+          {!mine&&<span className="fm-chat-sender-avatar" aria-hidden="true">{avatarUrl?<img src={avatarUrl} alt="" loading="lazy" decoding="async"/>:initials(otherName)}</span>}
           <article className="fm-chat-bubble">
             <p>{message.body}</p>
             <div className="fm-chat-bubble-meta"><time dateTime={message.created_at}>{clock(message.created_at)}</time>

@@ -1,12 +1,14 @@
 // Background mutations must not enter Next's page-navigation/action queue.
 export async function backgroundInteraction<T = any>(action: string, payload: unknown = {}): Promise<T> {
   const multipart = payload instanceof FormData;
-  const response = await fetch(`/api/interactions/${action}`, {
+  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),30000);
+  let response:Response;
+  try {response = await fetch(`/api/interactions/${action}`, {
     method: 'POST',
     ...(multipart ? {} : { headers: { 'Content-Type': 'application/json' } }),
     body: multipart ? payload : JSON.stringify(payload),
-    signal: AbortSignal.timeout(30000),
-  });
+    signal: controller.signal,
+  });} finally {clearTimeout(timeout);}
   let result;
   try { result = await response.json(); } catch { throw new Error('Could not save. Check your connection and retry.'); }
   if (!response.ok || !result.ok) throw new Error(result.error || 'Could not save. Please try again.');

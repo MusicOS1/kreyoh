@@ -1,10 +1,9 @@
 import {conversationSnapshot} from "../../../lib/conversationSnapshot";
 import Link from "next/link";
-import {notFound,redirect} from "next/navigation";
-import AppShell from "../../../components/AppShell";
-import FanShell from "../../../components/FanShell";
+import {notFound} from "next/navigation";
 import ChatTimeline from "../../../components/ChatTimeline";
 import ChatAppearanceControl from "../../../components/ChatAppearanceControl";
+import {NotificationSoundControl} from "../../../components/useMessageAlerts";
 import {isFanProfile} from "../../../lib/fanProfile";
 import {getWorkspace} from "../../../lib/workspace";
 import {uuidPattern} from "../../../lib/community";
@@ -16,18 +15,18 @@ export default async function Conversation({params,searchParams}:{params:Promise
  if(!uuidPattern.test(other))notFound();
  const before=(await searchParams).before;
  const snapshot=await conversationSnapshot(other,before);if(!snapshot)notFound();
- const {profile,viewerProfile,viewerId,blocked:ownBlock,disabled,messages:data}=snapshot;
+ const {profile,viewerId,blocked:ownBlock,disabled,messages:data}=snapshot;
  const messages=[...data].reverse();
  const name=creatorDisplayName(profile);
- const content=<main className="community-page member-community fm-chat-page">
+ const content=<main className="community-page member-community fm-chat-page fm-chat-standalone">
    <ConversationProvider key={other+(before||'')} other={other} viewerId={viewerId} initial={{messages:data,disabled,blocked:ownBlock}} before={before}><div className="fm-chat-stage">
     <MobileChatViewport/>
     <div className="fm-chat-header">
-     <Link href="/messages" className="fm-chat-back" aria-label="Back to conversations">←</Link>
+     <Link prefetch={false} href="/messages" className="fm-chat-back" aria-label="Back to conversations">←</Link>
      <span className="fm-chat-header-avatar" aria-hidden="true">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:name.charAt(0).toUpperCase()}</span>
      <div className="fm-chat-person"><h1>{name}</h1><p>Private messages on FACKTS Music</p></div>
      <ChatAppearanceControl/>
-     <details className="fm-chat-more"><summary aria-label="Conversation options">•••</summary><div className="fm-chat-more-panel"><MemberBlock other={other} blocked={ownBlock}/><Link href="/messages">All conversations</Link></div></details>
+     <details className="fm-chat-more"><summary aria-label="Conversation options">•••</summary><div className="fm-chat-more-panel"><NotificationSoundControl/><MemberBlock other={other} blocked={ownBlock}/><Link prefetch={false} href="/messages">All conversations</Link></div></details>
     </div>
     <ConversationAvailability/>
     {!before&&<ConversationRefresh other={other} latest={messages?.[0]?.id||""}/>}
@@ -40,6 +39,5 @@ export default async function Conversation({params,searchParams}:{params:Promise
     <div className="fm-chat-footnote">Private conversation · Updates automatically while connected.</div>
    </div></ConversationProvider>
   </main>;
- const fan=isFanProfile(viewerProfile);
- return fan?<FanShell name={viewerProfile?.nickname||viewerProfile?.full_name||"Listener"} avatarUrl={viewerProfile?.avatar_url} activeTab="Messages">{content}</FanShell>:<AppShell>{content}</AppShell>;
+ return content;
 }

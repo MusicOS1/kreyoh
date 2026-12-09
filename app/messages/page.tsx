@@ -40,7 +40,7 @@ export default async function Messages({searchParams}:{searchParams:Promise<{q?:
     {!filteredThreads.length&&<p className="fm-inbox-empty">{term?"No conversations match your search.":"Your conversations will appear here. Pick an artist below to say hello."}</p>}
     <div className="fm-inbox-thread-list">{filteredThreads.map(([id,message])=>{
       const person=people.get(id),incoming=message.recipient_id===user.id;
-      return <Link className="fm-inbox-thread" key={id} href={`/messages/${id}`}>
+      return <Link className="fm-inbox-thread" key={id} prefetch={false} href={`/messages/${id}`}>
        <span className="fm-inbox-avatar">{person?.avatar?<img src={person.avatar} alt=""/>:(person?.name||"M").slice(0,1).toUpperCase()}</span>
        <span className="fm-inbox-thread-copy"><strong>{person?.name||"Member"}</strong><span>{message.sender_id===user.id?"You: ":""}{message.body}</span></span>
        <span className="fm-inbox-thread-side"><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleDateString("en-KE",{month:"short",day:"numeric",timeZone:"Africa/Nairobi"})}</time>{incoming&&!message.read_at&&<b className="fm-inbox-unread" aria-label="Unread message"/>}{blockedIds.has(id)&&<small>Blocked</small>}</span>
@@ -48,7 +48,7 @@ export default async function Messages({searchParams}:{searchParams:Promise<{q?:
     })}</div>
    </section>
    <aside className="fm-inbox-discover"><span className="eyebrow">EXPLORE THE COMMUNITY</span><h2>Start a conversation</h2><p>Connect with creators and artists across FACKTS.</p>
-    <div className="fm-inbox-directory">{filteredPeople.slice(0,40).map(([id,person])=><Link href={`/messages/${id}`} key={id}>
+    <div className="fm-inbox-directory">{filteredPeople.slice(0,40).map(([id,person])=><Link prefetch={false} href={`/messages/${id}`} key={id}>
       <span className="fm-inbox-avatar">{person.avatar?<img src={person.avatar} alt=""/>:person.name.slice(0,1).toUpperCase()}</span>
       <strong>{person.name}</strong><span aria-hidden="true">↗</span>
     </Link>)}</div>

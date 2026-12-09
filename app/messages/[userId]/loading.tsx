@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function LoadingChat(){return <main className="community-page fm-chat-page fm-chat-standalone"><div className="fm-chat-stage"><div className="fm-chat-header"><Link prefetch={false} href="/messages" className="fm-chat-back" aria-label="Back to conversations">←</Link><div className="fm-chat-person"><h1>Messages</h1><p role="status">Opening conversation…</p></div></div><div className="fm-chat-timeline"><div className="fm-chat-empty">Loading your messages…</div></div></div></main>;}
