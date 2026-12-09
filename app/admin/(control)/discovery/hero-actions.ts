@@ -23,6 +23,7 @@ export async function saveFanHero(_prior:State,form:FormData):Promise<State>{
   if(title.length>100||eyebrow.length>70||description.length>300||
      ctaLabel.length>45||ctaHref.length>250||image.length>600)throw Error("Hero copy exceeds the character limit.");
   if(enabled&&!title)throw Error("Enter a headline to publish this hero.");
+  if(area==="artwork"&&enabled&&!image&&!releaseId)throw Error("Artwork of the Week needs an uploaded picture or a published song cover before it can be published.");
   if(image){
    if(!image.startsWith("/branding/")&&!editorialImageStoragePath(image)){
     let url:URL;try{url=new URL(image);}catch{throw Error("Use a secure https image URL or a local /branding/ image.");}
