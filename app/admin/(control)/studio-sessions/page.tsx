@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {studioArtistOptions,studioTimeLabel} from "../../../../lib/studioInvitations";
+import ShareStudioInvitation from "../../../../components/ShareStudioInvitation";
 import SessionParticipantsDropdown from "../../../../components/SessionParticipantsDropdown";
 import "../../../../components/session-participants.css";
 import {createAdminClient} from "../../../../lib/supabase/admin";
@@ -29,12 +31,14 @@ export default async function AdminStudioSessions({searchParams}:{
  const [trackResult,peopleResult,sessionsResult]=chosen?await Promise.all([
   admin.from("tracks").select("id,working_title,track_code").eq("project_id",chosen.id).order("working_title").limit(250),
   admin.from("project_members").select("user_id,profiles(full_name,stage_name)").eq("project_id",chosen.id).eq("status","active").limit(1000),
-  admin.from("studio_sessions").select("id,starts_at,status,location,notes,tracks(working_title)")
+  admin.from("studio_sessions").select("id,starts_at,ends_at,status,location,notes,tracks(working_title)")
     .eq("project_id",chosen.id).order("starts_at",{ascending:false}).limit(15)
  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
  const memberOptions=(peopleResult.data||[]).map(row=>({
   id:row.user_id,name:first(row.profiles)?.stage_name||first(row.profiles)?.full_name||row.user_id
  }));
+ let artistOptions=memberOptions;let artistDirectoryError=false;
+ if(chosen){try{artistOptions=await studioArtistOptions(admin,memberOptions);}catch{artistDirectoryError=true;}}
  const [recordersResult,matchingPeopleResult]=chosen?await Promise.all([
    admin.from("studio_session_recorders").select("user_id,active,profiles!studio_session_recorders_user_id_fkey(full_name,stage_name)")
      .eq("project_id",chosen.id).eq("active",true).limit(200),
@@ -109,13 +113,14 @@ export default async function AdminStudioSessions({searchParams}:{
        {memberOptions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
      </label>
-     <SessionParticipantsDropdown key={chosen.id} options={memberOptions}/>
+     {artistDirectoryError&&<p role="alert">Registered artists could not be loaded. Refresh to retry; project members remain available.</p>}
+     <SessionParticipantsDropdown key={chosen.id} options={artistOptions} label="Participants — registered artists"/>
      <label className="admin-studio-wide">Agenda / session notes<textarea name="notes" maxLength={4000} rows={3} placeholder="What will be recorded or worked on?"/></label>
      <label className="admin-studio-wide">Outcome (for historical sessions)<textarea name="outcomes" maxLength={4000} rows={2} placeholder="Results, files or next steps"/></label>
      <label className="admin-studio-wide">Media folder URL (optional)<input type="url" name="media_source_url" placeholder="https://..."/></label>
      <label className="admin-studio-wide">Media notes<textarea name="media_notes" maxLength={2000} rows={2} placeholder="Photos, stems or file references"/></label>
     </div>
-    <div className="admin-studio-form-footer"><p>Only active members of this project can be assigned. The administrator creating this session is recorded in the audit history, not added to the project's membership.</p>
+    <div className="admin-studio-form-footer"><p>Invite registered artists. Engineer and producer assignments remain restricted to project members. External invitations can be shared from recent sessions.</p>
      <button type="submit">Create session</button>
     </div>
    </form>}
@@ -158,8 +163,8 @@ export default async function AdminStudioSessions({searchParams}:{
    {!(sessionsResult.data||[]).length?<p>No studio sessions have been recorded for this project.</p>:
     <div className="admin-studio-history">{(sessionsResult.data||[]).map(s=><div key={s.id}>
      <strong>{first(s.tracks)?.working_title||"Project-wide session"}</strong>
-     <span>{new Date(s.starts_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})}</span>
-     <span>{s.location||"No location"}</span><span>{s.status.replaceAll("_"," ")}</span>
+     <span>{studioTimeLabel(s.starts_at)}{s.ends_at?" – "+studioTimeLabel(s.ends_at):""}</span>
+     <span>{s.location||"No location"}</span><span>{s.status.replaceAll("_"," ")}</span><ShareStudioInvitation start={s.starts_at} end={s.ends_at} location={s.location}/>
     </div>)}</div>}
   </section>}
  </main>;

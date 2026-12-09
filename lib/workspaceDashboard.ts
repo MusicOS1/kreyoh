@@ -71,7 +71,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
     opportunities,
     followers,
   ] = await Promise.all([
-    projectIds.length?readAllRows(()=>admin.from('tracks').select('id,project_id,working_title,track_code,development_status,status,updated_at,artwork_url,artwork_storage_key').in('project_id',projectIds).order('created_at',{ascending:false}).order('id')):empty(),
+    projectIds.length?(kind==='artist'?admin.from('tracks').select('id,project_id,working_title,track_code,development_status,status,updated_at,artwork_url,artwork_storage_key',{count:'exact'}).in('project_id',projectIds).order('created_at',{ascending:false}).order('id').limit(4):readAllRows(()=>admin.from('tracks').select('id,project_id,working_title,track_code,development_status,status,updated_at,artwork_url,artwork_storage_key').in('project_id',projectIds).order('created_at',{ascending:false}).order('id'))):empty(),
     projectIds.length
       ? admin
           .from('project_tasks')
@@ -83,7 +83,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
           .limit(6)
       : empty(),
     Promise.all(projectIds.map(id=>loadProjectSessions(admin,id,user.id,workspace.memberships.find((m:any)=>m.project_id===id)?.roles||[]))).then(results=>({data:results.flatMap(r=>r.data||[]),error:results.find(r=>r.error)?.error,count:results.some(r=>r.error)?null:results.reduce((n,r)=>n+(r.count||0),0)})),
-    projectIds.length
+    projectIds.length && kind!=='artist'
       ? kind === 'visual'
         ? admin
             .from('project_assets')
@@ -100,22 +100,22 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
             'id,project_id,entity_id,entity_type,file_name,mime_type,asset_kind,version_note,created_at',
           )
       : empty(),
-    scoped(
+    kind==='artist'?empty():scoped(
       'project_documents',
       'id,project_id,title,document_type,summary,created_at',
     ),
-    kind === 'producer' && projectIds.length
+    (kind === 'producer' || kind === 'artist') && projectIds.length
       ? admin
           .from('beats')
           .select('id,project_id,title,status,bpm,musical_key', {
             count: 'exact',
           })
           .in('project_id', projectIds)
-          .eq('producer_user_id', user.id)
+          .eq(kind === 'producer' ? 'producer_user_id' : 'project_id', kind === 'producer' ? user.id : projectIds[0])
           .order('created_at', { ascending: false })
           .limit(6)
       : empty(),
-    admin
+    kind==='artist'?empty():admin
       .from('music_releases')
       .select('id,title,status,release_at', { count: 'exact' })
       .eq('artist_id', user.id)
@@ -157,7 +157,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
           .order('created_at', { ascending: false })
           .limit(5)
       : empty(),
-    projectIds.length
+    projectIds.length && kind!=='artist'
       ? admin
           .from('commercial_opportunities')
           .select(
@@ -169,13 +169,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
           .order('created_at', { ascending: false })
           .limit(5)
       : empty(),
-    kind === 'artist'
-      ? admin
-          .from('fan_music_library')
-          .select('item_id', { head: true, count: 'exact' })
-          .eq('kind', 'following')
-          .eq('item_id', user.id)
-      : empty(),
+    empty(), // Artist analytics is streamed separately; no unused follower read.
   ]);
   const publishedIds = (releases.data || [])
     .filter((row: any) => row.status === 'published')
@@ -196,7 +190,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
         ?.name || 'Project',
     );
   const link = (id: string, path: string) =>
-    projectLink(id, workspaceHref(path, kind));
+    id===selectedId?workspaceHref(path,kind):projectLink(id, workspaceHref(path, kind));
   const recentTrackArtwork = new Map<string,string>();
   if (kind === 'artist') {
     await Promise.all((tracks.data || []).slice(0,4).map(async (row:any) => {
@@ -468,6 +462,7 @@ export async function loadWorkspaceDashboard(kind: WorkspaceKind) {
     hasProjects: workspace.activeProjects.length > 0,
     sections,
     metrics,
+    projectOverview:{tracks:tracks.error?null:tracks.count,beats:beats.error?null:beats.count,sessions:sessions.error?null:sessions.count,actions:tasks.error?null:tasks.count,pendingSplits:splits.error?null:splits.count},
     trackRows,tracksUnavailable:Boolean(tracks.error),
     projects: (workspace.activeProjects as any[]).filter((project) =>
       projectIds.includes(project?.id),

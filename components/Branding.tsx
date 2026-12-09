@@ -6,7 +6,7 @@ type BrandProps = {
   showTagline?: boolean;
 };
 
-const logo = "/branding/fackts-music-logo.png";
+const logo = "/branding/fackts-music-mark.webp";
 
 /** Uses the official supplied FACKTS Music artwork without alteration. */
 export function FacktsMusicMark({ size = 40, className = "" }: BrandProps) {
@@ -17,6 +17,7 @@ export function FacktsMusicMark({ size = 40, className = "" }: BrandProps) {
       width={size}
       height={size}
       className={`fackts-music-mark ${className}`}
+      unoptimized
       priority
     />
   );

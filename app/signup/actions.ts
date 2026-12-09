@@ -79,7 +79,7 @@ export async function signup(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(path==="fan"&&next==="/home"?"/fan":next)}`,
+      emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(formData.get("campaign_opt_in")==="on"?"/email-preferences":path==="fan"&&next==="/home"?"/fan":next)}`,
       data: {
         full_name: fullName,
         public_name:publicName,
@@ -132,6 +132,11 @@ export async function signup(formData: FormData) {
     },
   });
 
+  if (formData.get("campaign_opt_in")==="on" && process.env.VERCEL_ENV==="production" && data.session?.user.id===authUser.id && data.session.user.email?.toLowerCase()===email) {
+    // No existing preference is overwritten during signup. Users can change it in Email preferences.
+    const {error:preferenceError}=await admin.from("email_campaign_preferences").upsert({user_id:authUser.id,email,opted_in:true,changed_at:new Date().toISOString()},{onConflict:"user_id",ignoreDuplicates:true});
+    if(preferenceError)redirect("/email-preferences");
+  }
   // Signup identity describes the person.
   // Project access/permissions are still activated separately through
   // project membership and invitations.

@@ -46,7 +46,7 @@ test("admin cover replacement remains authorized and original cover protected",(
  assert.match(upload,/await directUpload\(/);
  assert.match(upload,/onFallback\(\)/);
  assert.match(editor,/uploadAdminCoverWithFallback/);
- assert.match(editor,/finishAdminCoverReplacement\(releaseId,prepared\.value\.attemptId\)/);
+ assert.match(editor,/await finish\(prepared.attemptId\)/);assert.match(read("app/api/admin/releases/cover-replacement/route.ts"),/finishAdminCoverReplacement\(body.release_id,body.attempt_id\)/);
 });
 test("upload relays use small chunks and verify the assembled R2 object",()=>{
  const relay=read("lib/r2.ts");

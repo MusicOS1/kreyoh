@@ -25,6 +25,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <div>
             <span className="eyebrow">WORKSPACE / PREFERENCES</span>
             <h1>Project Settings</h1>
+            <p><a href="/email-preferences">Email preferences →</a></p>
             <p>Manage your Project 001 participant profile, venture identity, and brand assets.</p>
           </div>
 

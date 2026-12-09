@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import Link from "../ProjectNavigationLink";
 import styles from "./ArtistHomePremium.module.css";
 
@@ -9,6 +9,8 @@ type Props={
 };
 export default function ArtistHeroGallery({name,projectName,projectSummary,projectHref,photos,hasProject,hasProjects}:Props){
  const [selected,setSelected]=useState(0);
+ const [compact,setCompact]=useState(true);
+ useEffect(()=>{const media=matchMedia("(max-width:760px)");const update=()=>setCompact(media.matches || Boolean((navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData));update();media.addEventListener("change",update);return()=>media.removeEventListener("change",update);},[]);
  const [failed,setFailed]=useState<string[]>([]);
  const index=Math.min(selected,Math.max(photos.length-1,0));
  const current=photos[index];
@@ -16,7 +18,7 @@ export default function ArtistHeroGallery({name,projectName,projectSummary,proje
  function choose(delta:number){if(photos.length>1)setSelected(i=>(i+delta+photos.length)%photos.length);}
  return <section className={styles.hero} aria-label="Your artist and current project">
    <div className={styles.heroVisual} aria-hidden="true">
-     {showImage?<img src={current} alt="" onError={()=>setFailed(old=>old.includes(current)?old:[...old,current])}/>:
+     {showImage?<img src={current} alt="" decoding="async" fetchPriority="high" onError={()=>setFailed(old=>old.includes(current)?old:[...old,current])}/>:
        <div className={styles.heroPlaceholder}><span>F</span></div>}
    </div>
    <div className={styles.heroOverlay}/>
@@ -35,7 +37,7 @@ export default function ArtistHeroGallery({name,projectName,projectSummary,proje
      <button type="button" onClick={()=>choose(-1)} aria-label="Previous photo">‹</button>
      <div className={styles.galleryThumbnails}>
        {photos.map((photo,i)=><button type="button" key={photo} aria-label={"Show photo "+(i+1)} aria-pressed={index===i} className={index===i?styles.selected:""} onClick={()=>setSelected(i)}>
-         <img src={photo} alt="" loading="lazy" onError={e=>{e.currentTarget.style.opacity="0";}}/>
+         {!compact||index===i?<img src={photo} alt="" loading="lazy" decoding="async" onError={e=>{e.currentTarget.style.opacity="0";}}/>:<span aria-hidden="true">{i+1}</span>}
        </button>)}
      </div>
      <button type="button" onClick={()=>choose(1)} aria-label="Next photo">›</button>

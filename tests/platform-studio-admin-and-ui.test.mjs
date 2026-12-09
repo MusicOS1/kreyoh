@@ -55,7 +55,7 @@ test("participants use compact searchable name selection with removable tags in 
  const project=read("app/studio-sessions/page.tsx");
 
  assert.match(widget,/aria-expanded=\{open\}/);
- assert.match(widget,/Search project participants/);
+ assert.match(widget,/Search registered artists and participants/);
  assert.match(widget,/role="listbox"/);
  assert.match(widget,/role="option"/);
  assert.match(widget,/aria-selected=\{selectedSet.has\(member.id\)\}/);
@@ -74,8 +74,8 @@ test("participants use compact searchable name selection with removable tags in 
  assert.match(css,/session-participants-tag/);
  assert.match(css,/min-height:36px!important/);
  assert.match(css,/\.control-room \.admin-studio-sessions \.session-participants-field \.session-participants-options \.session-participants-option/);
- assert.match(admin,/<SessionParticipantsDropdown key=\{chosen.id\} options=\{memberOptions\}\/>/);
- assert.match(project,/<SessionParticipantsDropdown key=\{project.id\} options=\{memberOptions\}\/>/);
+ assert.match(admin,/<SessionParticipantsDropdown key=\{chosen.id\} options=\{artistOptions\} label="Participants — registered artists"\/>/);
+ assert.match(project,/<SessionParticipantsDropdown key=\{project.id\} options=\{artistOptions\} label="Participants — registered artists"\/>/);
  assert.doesNotMatch(admin,/select name="participants" multiple/);
  assert.doesNotMatch(project,/select name="participants" multiple/);
 });

@@ -161,6 +161,7 @@ export default function SignupForm({ error, next="/home" }: { error?: string; ne
         <span>I agree to the <Link href="/terms" target="_blank" rel="noopener noreferrer">Terms of Use</Link> and acknowledge the <Link href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Notice</Link> and <Link href="/copyright" target="_blank" rel="noopener noreferrer">Copyright Policy</Link>.</span>
       </label>
 
+      <label className="terms-check"><input name="campaign_opt_in" type="checkbox"/><span>Optional: I would like to receive FACKTS Music surveys, news and promotional emails. I can unsubscribe at any time.</span></label>
       <button className="login-submit-btn" type="submit" disabled={!canSubmit}>
         Create Account →
       </button>

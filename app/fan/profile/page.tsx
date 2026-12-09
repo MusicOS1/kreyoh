@@ -17,6 +17,7 @@ export default async function FanProfilePage({
   const initial=displayName.trim()[0]?.toUpperCase()||"F";
   return <FanShell name={displayName} activeTab="Profile" avatarUrl={profile?.avatar_url} creatorMode={Boolean(activeProjects?.length||profile?.creator_types?.some((type:string)=>type!=="Fan"&&type!=="Listener"))}>
     <main className="fan-profile-page">
+      <Link href="/email-preferences">Email preferences →</Link>
       {hero?<div className="fan-profile-configured">
        <Link className="fan-back-link" href="/fan">← Back to your music</Link>
        <ConfiguredFanHero hero={hero}/>

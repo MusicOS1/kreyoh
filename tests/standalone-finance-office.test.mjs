@@ -21,7 +21,7 @@ test("Finance Office is a standalone route, not a project or Control Room layout
 test("Finance login uses existing Supabase user identity and explicit finance grant",()=>{
  const access=file("lib/financePortalAccess.ts");
  const login=file("app/finance-office/login/actions.ts");
- assert.match(access,/supabase\.auth\.getUser\(\)/);
+ assert.match(access,/verifiedSession\(\)/);assert.match(file("lib/verifiedSession.ts"),/supabase\.auth\.getUser\(\)/);
  assert.match(access,/getControlRoomPermissions/);
  assert.match(access,/permissions\.includes\("finance"\)\|\|permissions\.includes\("all"\)/);
  assert.match(login,/supabase\.auth\.signInWithPassword/);

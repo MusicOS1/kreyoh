@@ -1,5 +1,8 @@
 'use client';
+import {useAndroidRelease} from "../AndroidUpdateProvider";
+import {detectAndroidVersion} from "../../lib/androidRelease";
 import Link from 'next/link';
+import {useMessageAlerts} from '../useMessageAlerts';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon, MenuIcon } from '../Icons';
@@ -8,11 +11,13 @@ import { useMusicIdentity } from '../SessionExperience';
 import { switchWorkspace } from '../../app/workspaces/actions';
 import { safeNext } from '../../lib/navigation';
 import { readPreference } from '../../lib/listeningState';
+import {visibleWorkspaceOptions} from '../../lib/workspaceExperience';
 import type {
   HeaderIdentity,
   WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './GlobalHeader.module.css';
+import {useAndroidDownloadVisibility,useEmbeddedAndroid,markAndroidDownloadRequested} from '../useAndroidDownloadVisibility';
 export default function GlobalHeader({
   identity: initialIdentity = null,
   active = 'listener',
@@ -23,7 +28,13 @@ export default function GlobalHeader({
   onMenu?: () => void;
 }) {
   const { identity: live, ready } = useMusicIdentity();
-  const identity = ready ? live : initialIdentity;
+  const showAndroidDownload=useAndroidDownloadVisibility(),embeddedAndroid=useEmbeddedAndroid();
+  // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
+  const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
+  const unread=useMessageAlerts(identity?.id,identity?.unread||0);
+  const release=useAndroidRelease(),ANDROID_APK_URL=release.downloadUrl;
+  const [updateAvailable,setUpdateAvailable]=useState(false);
+  useEffect(()=>{const version=detectAndroidVersion(navigator.userAgent);setUpdateAvailable(version!==null&&version<release.versionCode);},[release.versionCode,embeddedAndroid]);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
@@ -113,27 +124,29 @@ export default function GlobalHeader({
         {pathname!=="/listen"&&pathname!=="/fan"&&<span className={styles.edition}>MUSIC · PEOPLE · POSSIBILITY</span>}
       </div>
       <nav className={styles.navigation} aria-label="Global navigation">
-        <Link href={identity ? '/fan' : '/listen'}>Discover</Link>
-        <Link href={identity ? '/fan?tab=Artists' : '/creators'}>Artists</Link>
-        <Link href="/billboard">Billboard</Link>
-        {identity && <Link href="/fan?tab=My%20Library">Library</Link>}
+        <Link prefetch={false} href={identity ? '/fan' : '/listen'}>Discover</Link>
+        <Link prefetch={false} href={identity ? '/fan?tab=Artists' : '/creators'}>Artists</Link>
+        <Link prefetch={false} href="/billboard">Billboard</Link>
+        {identity && <Link prefetch={false} href="/fan?tab=My%20Library">Library</Link>}
       </nav>
       <div className={styles.actions}>
+        {updateAvailable&&<a className={styles.workspaceShortcut} href={ANDROID_APK_URL}>Update Android app</a>}
         {identity ? (
           <>
             {active === 'listener' && creatorWorkspace && (
               <Link className={styles.workspaceShortcut} href={creatorWorkspace.href}>
-                {creatorWorkspace.kind === 'artist' ? 'Artist workspace' : 'My workspace'}
+                My workspace
               </Link>
             )}
             <Link
+              prefetch={false}
               href="/inbox"
               className={styles.inbox}
-              aria-label={`Notifications${identity.unread ? `: ${identity.unread} unread` : ''}`}
+              aria-label={`Notifications${unread ? `: ${unread} unread` : ''}`}
             >
               <BellIcon size={18} />
-              {identity.unread > 0 && (
-                <span>{Math.min(identity.unread, 99)}</span>
+              {unread > 0 && (
+                <span>{Math.min(unread, 99)}</span>
               )}
             </Link>
             <div className={styles.account} ref={root}>
@@ -167,33 +180,35 @@ export default function GlobalHeader({
                     <small>One account. Your music and your work.</small>
                   </div>
                   <div className={styles.personal}>
+                    {creatorWorkspace&&<Link prefetch={false} href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My workspace</Link>}
                     <Link
+                      prefetch={false}
                       href="/fan?tab=My%20Library"
                       onClick={() => setOpen(false)}
                     >
                       My library
                     </Link>
-                    <Link href="/projects" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/projects" onClick={() => setOpen(false)}>
                       My projects
                     </Link>
-                    <Link href="/fan/profile" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/fan/profile" onClick={() => setOpen(false)}>
                       My profile
                     </Link>
-                    <Link href="/professional-onboarding" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/professional-onboarding" onClick={() => setOpen(false)}>
                       Professional verification
                     </Link>
-                    <Link href="/messages" onClick={() => setOpen(false)}>
+                    <Link prefetch={false} href="/messages" onClick={() => setOpen(false)}>
                       Messages
                     </Link>
                     {resume && resume !== pathname && (
-                      <Link href={resume} onClick={() => setOpen(false)}>
+                      <Link prefetch={false} href={resume} onClick={() => setOpen(false)}>
                         Continue where I left off ↗
                       </Link>
                     )}
                   </div>
                   <p className={styles.label}>YOUR WORKSPACES</p>
                   <form action={switchWorkspace} className={styles.workspaces}>
-                    {identity.workspaces.map((item) => (
+                    {visibleWorkspaceOptions(identity.workspaces).map((item) => (
                       <button
                         type="submit"
                         name="workspace"
@@ -212,11 +227,12 @@ export default function GlobalHeader({
                     ))}
                   </form>
                   <div className={styles.secondary}>
-                    <Link href="/">Public website</Link>
-                    <Link href="/settings">Settings</Link>
-                    <Link href="/help">Help</Link>
+                    <Link prefetch={false} href="/">Public website</Link>
+                    <Link prefetch={false} href="/settings">Settings</Link>
+                    <Link prefetch={false} href="/help">Help</Link>
+                    {showAndroidDownload&&<a href={ANDROID_APK_URL} onClick={()=>{markAndroidDownloadRequested();setOpen(false);}}>Download Android App</a>}
                   </div>
-                  {!installed && (
+                  {!embeddedAndroid && !installed && (
                     <button
                       type="button"
                       className={styles.install}
@@ -231,7 +247,7 @@ export default function GlobalHeader({
                       Install FACKTS Music ↗
                     </button>
                   )}
-                  {installHelp && (
+                  {!embeddedAndroid && installHelp && (
                     <p className={styles.installHelp}>
                       Use your browser’s Install app or Add to Home Screen
                       option. On iPhone, open Share in Safari, then Add to Home

@@ -69,3 +69,16 @@ test('workspace switch rejects an unavailable role before saving preferences',as
 
 test('dashboard follows selected project rather than combining memberships',async()=>{const {page}=fixture({selected:'artist-project'});const dashboard=await page.loadWorkspaceDashboard('artist');assert.deepEqual(dashboard.trackRows.map(row=>row.title),['Private artist song']);});
 test('a selected project without the required workspace role never leaks its records',async()=>{const {page}=fixture({selected:'artist-project'});const dashboard=await page.loadWorkspaceDashboard('ar');assert.deepEqual(dashboard.trackRows,[]);});
+
+test('personal workspace and legacy coordinator preference resolve to artist without changing permissions',()=>{
+ const options=model.workspaceOptions(['Artist'],['Project Lead','Admin'],true);
+ assert.equal(model.personalWorkspace(options).href,'/workspaces/artist');
+ assert.equal(model.preferredWorkspace(options,'coordinator').kind,'artist');
+ assert.equal(model.legacyProjectRoomHref(options),'/workspaces/artist');
+ assert.ok(!model.visibleWorkspaceOptions(options).some(x=>x.kind==='coordinator'));
+ assert.ok(options.some(x=>x.kind==='coordinator'));
+ const coordinator=model.workspaceOptions([],['Project Lead']);
+ assert.equal(model.personalWorkspace(coordinator).href,'/production');
+ assert.equal(model.legacyProjectRoomHref(coordinator),'/production');
+ assert.equal(model.legacyProjectRoomHref(model.workspaceOptions(['Fan'],[])),'/fan');
+});

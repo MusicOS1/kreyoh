@@ -21,7 +21,7 @@ export default function PwaRegister() {
       navigator.serviceWorker.getRegistrations().then(items => items.filter(item => item.active?.scriptURL === new URL("/sw.js", location.href).href).forEach(item => void item.unregister())).catch(() => {});
       if ("caches" in window) caches.keys().then(keys => keys.filter(key => key.startsWith("fackts-music-shell-")).forEach(key => void caches.delete(key))).catch(() => {});
     } else if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", {updateViaCache:"none"}).then(registration => registration.update()).catch(() => {});
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     const installed = () => {try {localStorage.setItem("fackts-music-installed", "1");} catch {}};
     window.addEventListener("appinstalled", installed);

@@ -1,9 +1,11 @@
+import {Suspense} from "react";
 import localFont from "next/font/local";
 import approved from "./ApprovedHomepage.module.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import PublicNavigation from "../components/PublicNavigation";
 import PublicFooter from "../components/PublicFooter";
+import AndroidDownloadLink from "../components/AndroidDownloadLink";
 import HeroCoverWall from "../components/HeroCoverWall";
 import { publicHeroCovers } from "../lib/heroCovers";
 import { ArrowUpRight, CheckCircleIcon, DiscIcon, MicIcon, MusicIcon, UsersIcon } from "../components/Icons";
@@ -110,14 +112,11 @@ const systems = [
 const flow = ["IDEA", "BEAT", "BUILD", "STUDIO", "REVIEW", "RELEASE READY"];
 
 export default async function PublicHomePage() {
-  const [creators, covers] = await Promise.all([getPublicCreators(), publicHeroCovers()]);
-  const featured = creators.slice(0, 6);
-  const ticker = creators.length ? [...creators, ...creators] : [];
-  const interviews = creators.filter((creator) => creator.interviewUrl).slice(0, 3);
+  const covers = await publicHeroCovers();
 
   return (
     <main className={`public-site fm-v3-site ${approved.homepage} ${bodyFont.variable} ${displayFont.variable}`}>
-      <PublicNavigation homepage />
+      <Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation homepage /></Suspense>
 
       <section className="fm-v3-hero fm-cover-hero" id="top">
         <HeroCoverWall covers={covers} source="curated" />
@@ -129,8 +128,9 @@ export default async function PublicHomePage() {
             Hear independent releases, meet the artists behind them, and follow the sounds you love. Your next favourite starts here.
           </p>
           <div className="fm-v3-hero-actions">
-            <Link href="/listen" className="fm-v3-btn fm-v3-btn-primary">Explore the music <ArrowUpRight size={16} /></Link>
-            <Link href="/creators" className="fm-v3-btn fm-v3-btn-ghost">Meet the creators <ArrowUpRight size={16} /></Link>
+            <Link prefetch={false} href="/listen" className="fm-v3-btn fm-v3-btn-primary">Explore the music <ArrowUpRight size={16} /></Link>
+            <Link prefetch={false} href="/creators" className="fm-v3-btn fm-v3-btn-ghost">Meet the creators <ArrowUpRight size={16} /></Link>
+            <AndroidDownloadLink />
           </div>
           <div className="fm-v3-hero-foot">
             <span>Built in Nairobi</span>
@@ -141,6 +141,18 @@ export default async function PublicHomePage() {
 
       </section>
 
+      <Suspense fallback={null}><HomepageDetails /></Suspense>
+      <PublicFooter />
+    </main>
+  );
+}
+
+async function HomepageDetails(){
+  const creators=await getPublicCreators();
+  const featured=creators.slice(0,6);
+  const ticker=creators.length?[...creators,...creators]:[];
+  const interviews=creators.filter(creator=>creator.interviewUrl).slice(0,3);
+  return <>
       <section className="fm-v3-ticker-section" aria-label="FACKTS Music creator network">
         <div className="fm-v3-ticker-label">LIVE ON FACKTS MUSIC</div>
         {ticker.length ? (
@@ -153,7 +165,7 @@ export default async function PublicHomePage() {
                 </>;
                 // The second sequence exists only to maintain the animation loop.
                 if (index >= creators.length) return <span key={`${creator.id}-${index}`} className="fm-v3-ticker-item fm-v3-ticker-copy" aria-hidden="true">{content}</span>;
-                return <Link href={`/creators/${encodeURIComponent(creator.slug)}`} key={`${creator.id}-${index}`} className="fm-v3-ticker-item">{content}</Link>;
+                return <Link prefetch={false} href={`/creators/${encodeURIComponent(creator.slug)}`} key={`${creator.id}-${index}`} className="fm-v3-ticker-item">{content}</Link>;
               })}
             </div>
           </div>
@@ -181,12 +193,12 @@ export default async function PublicHomePage() {
       <section className="fm-v3-section fm-v3-creators">
         <div className="fm-v3-section-head fm-v3-section-head-creators">
           <div><span className="fm-v3-eyebrow">PUBLIC CREATOR NETWORK</span><h2>Real people.<br />Real creative identities.</h2></div>
-          <div><p>Public creator profiles come directly from FACKTS Music — not placeholder cards.</p><Link href="/creators" className="fm-v3-text-link">Explore all creators <ArrowUpRight size={14} /></Link></div>
+          <div><p>Public creator profiles come directly from FACKTS Music — not placeholder cards.</p><Link prefetch={false} href="/creators" className="fm-v3-text-link">Explore all creators <ArrowUpRight size={14} /></Link></div>
         </div>
 
         <div className="fm-v3-creator-grid">
           {featured.length ? featured.map((creator, index) => (
-            <Link href={`/creators/${encodeURIComponent(creator.slug)}`} className="fm-v3-creator-card" key={creator.id}>
+            <Link prefetch={false} href={`/creators/${encodeURIComponent(creator.slug)}`} className="fm-v3-creator-card" key={creator.id}>
               <div className="fm-v3-creator-photo">
                 {(creator.hero || creator.avatar) ? <img loading="lazy" decoding="async" src={creator.hero || creator.avatar} alt={creator.name} /> : <span>{creator.name.slice(0,2).toUpperCase()}</span>}
                 <div className="fm-v3-creator-photo-shade" />
@@ -216,7 +228,7 @@ export default async function PublicHomePage() {
             <div><strong>SESSIONS</strong><span>Progress stays connected.</span></div>
             <div><strong>CREDITS</strong><span>Contribution becomes history.</span></div>
           </div>
-          <Link href="/about" className="fm-v3-text-link">Why FACKTS Music exists <ArrowUpRight size={14}/></Link>
+          <Link prefetch={false} href="/about" className="fm-v3-text-link">Why FACKTS Music exists <ArrowUpRight size={14}/></Link>
         </div>
       </section>
 
@@ -245,10 +257,8 @@ export default async function PublicHomePage() {
 
       <section className="fm-v3-partner-band">
         <div><span className="fm-v3-eyebrow">STUDIOS · BRANDS · LABELS · COLLECTIVES</span><h2>Build with the platform,<br />not just the moment.</h2></div>
-        <div><p>Partner around creator development, project infrastructure, studio activity, discovery, live experiences and cultural storytelling.</p><Link href="/partner" className="fm-v3-btn fm-v3-btn-primary">Partner with FACKTS Music <ArrowUpRight size={16}/></Link></div>
+        <div><p>Partner around creator development, project infrastructure, studio activity, discovery, live experiences and cultural storytelling.</p><Link prefetch={false} href="/partner" className="fm-v3-btn fm-v3-btn-primary">Partner with FACKTS Music <ArrowUpRight size={16}/></Link></div>
       </section>
 
-      <PublicFooter />
-    </main>
-  );
+    </>;
 }

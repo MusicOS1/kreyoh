@@ -8,7 +8,7 @@ import {notificationLink} from '../../lib/navigation';
 const first=(v:any)=>Array.isArray(v)?v[0]:v;
 export default async function MemberDashboardPage(){
  const {admin,user,project,membership,roles}=await getWorkspace();
- if(!project||!membership)return <AppShell><div className="content"><h1>My Workspace</h1><Link href="/projects">Join or select a project →</Link></div></AppShell>;
+ if(!project||!membership)return <AppShell><div className="content"><h1>My tasks & approvals</h1><Link href="/projects">Join or select a project →</Link></div></AppShell>;
  const [tasksR,sessionsR,noticesR,creditsR,splitsR,reviewsR]=await Promise.all([
   readAllRows(()=>admin.from('project_tasks').select('id,title,status,due_date,track_id').eq('project_id',project.id).eq('assignee_id',user.id).neq('status','done').order('due_date')),
   loadProjectSessions(admin,project.id,user.id,roles),
@@ -20,8 +20,8 @@ export default async function MemberDashboardPage(){
  const tasks=tasksR.data||[],sessions=sessionsR.data||[],notices=noticesR.data||[];
  const tracks=[...new Map((creditsR.data||[]).map((c:any)=>first(c.tracks)).filter((t:any)=>t?.project_id===project.id).map((t:any)=>[t.id,t])).values()] as any[];
  const error=(r:any)=>r.error?<p role="alert">These records could not be loaded. Please retry.</p>:null;
- return <AppShell><div className="content operations-page"><div className="heading"><div><span className="eyebrow">{project.name} / MY WORK</span><h1>My Workspace</h1><p>What I need to do: my assignments, sessions and approvals.</p></div><Link href="/workspace">Open Project Room →</Link></div>
- <nav aria-label="Personal work tools"><Link href="/my-actions">My tasks</Link> · <Link href="/studio-sessions">Studio Sessions</Link> · <Link href="/production">Production reviews</Link> · <Link href="/inbox">Notifications</Link></nav>
+ return <AppShell><div className="content operations-page"><div className="heading"><div><span className="eyebrow">{project.name} / MY WORK</span><h1>My tasks & approvals</h1><p>What I need to do: my assignments, sessions and approvals.</p></div><Link href="/home">Back to overview →</Link></div>
+ <nav aria-label="Personal work tools"><Link href="/my-actions">My tasks</Link> · <Link href="/studio-sessions">Studio Sessions</Link> · <Link href="/production">Production reviews</Link> · <Link href="/splits">Credits & splits</Link> · <Link href="/inbox">Notifications</Link></nav>
  <section className="panel"><h2>My next action</h2>{tasksR.error?error(tasksR):tasks.length?<Link href={`/tasks#task-${tasks[0].id}`}>{tasks[0].title} →</Link>:<p>No open tasks assigned to you. Check your approvals and sessions below.</p>}</section>
  <section className="panel"><h2>My tasks</h2>{error(tasksR)||<RecordBrowser label="tasks" items={tasks.map((t:any)=>({id:`my-task-${t.id}`,title:t.title,status:t.status,date:t.due_date}))}>{tasks.map((t:any)=><Link key={t.id} href={`/tasks#task-${t.id}`}><strong>{t.title}</strong><p>{t.status} · {t.due_date||'No deadline'}</p></Link>)}</RecordBrowser>}</section>
  <section className="panel"><h2>My sessions</h2>{error(sessionsR)||<RecordBrowser label="sessions" timeFilter items={sessions.map((s:any)=>({id:`my-session-${s.id}`,title:first(s.tracks)?.working_title||'Project session',date:s.starts_at,status:s.status}))}>{sessions.map((s:any)=><Link key={s.id} href={`/studio-sessions#session-${s.id}`}><strong>{first(s.tracks)?.working_title||'Project session'}</strong><p>{new Date(s.starts_at).toLocaleString('en-KE')} · {s.status}</p></Link>)}</RecordBrowser>}</section>

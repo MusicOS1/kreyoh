@@ -21,11 +21,11 @@ export function asMovements(revenue:any[],membership:any[],expenses:any[]):Finan
  for(const r of revenue){
   const source=String(r.revenue_source||"");
   // Membership is recorded in its own ledger. Never double count its legacy revenue copy.
-  if(isMemberRevenue(source))continue;
+  const membershipCopy=isMemberRevenue(source)||isMemberRevenue(String(r.notes||"").match(/(?:^|\n)Category: ([^\n]+)/)?.[1]);
   out.push({id:r.id,project_id:r.project_id,kind:"income",source:"revenue",
-   date:r.received_date||r.expected_date||r.created_at||"",description:source||"Project income",
+   date:r.received_date||r.expected_date||r.created_at||"",description:(membershipCopy?"Membership income — review: ":"")+(source||"Project income"),
    amount:safeAmount(r.amount),currency:r.currency||"KES",
-   status:r.payment_status||"unverified",verified:r.payment_status==="paid"&&r.currency==="KES"});
+   status:r.payment_status||"unverified",verified:!membershipCopy&&r.payment_status==="paid"&&r.currency==="KES"});
  }
  for(const m of membership){
   out.push({id:m.id,project_id:m.project_id,kind:"income",source:"membership",
@@ -54,28 +54,30 @@ export function monthlyMovements(rows:FinanceMovement[],months=6,now=new Date())
  }
  return slots;
 }
-export async function loadFinanceOfficeData(){
+export async function loadFinanceOfficeData(scope:"full"|"overview"|"payments"|"movements"="full"){
  await requireControlRoomPermission("finance");
  const db=createAdminClient();
+ const includeMovements=scope!=="payments",includeBooks=scope==="full"||scope==="overview",includeInvoices=scope==="full"||scope==="payments",includeOwners=scope==="full";
+ const empty=()=>Promise.resolve({data:[] as any[],error:null,count:0});
  const [projects,revenues,memberships,expenses,invoices,books]=await Promise.all([
   readAllRows(()=>db.from("projects").select("id,code,name,owner_id,status").order("name").order("id")),
-  readAllRows(()=>db.from("revenue_records").select("id,project_id,revenue_source,amount,currency,payment_status,received_date,expected_date,created_at").order("id")),
-  readAllRows(()=>db.from("project_membership_transactions").select("id,account_id,project_id,member_user_id,transaction_code,amount,currency,status,transaction_date,payment_period,created_at").order("id")),
-  readAllRows(()=>db.from("project_expenses").select("id,project_id,category,amount,currency,payment_status,expense_date,created_at").order("id")),
-  readAllRows(()=>db.from("project_payment_invoices").select("id,project_id,public_token,purpose,description,amount_kes,status,payer_email,created_at,paid_at").order("id")),
-  db.from("finance_books").select("id,slug,name,description").in("slug",FINANCE_BOOKS.map(b=>b.slug))
+  !includeMovements?empty():readAllRows(()=>db.from("revenue_records").select("id,project_id,revenue_source,amount,currency,payment_status,received_date,expected_date,created_at,notes").order("id")),
+  !includeMovements?empty():readAllRows(()=>db.from("project_membership_transactions").select("id,account_id,project_id,member_user_id,transaction_code,amount,currency,status,transaction_date,payment_period,created_at").order("id")),
+  !includeMovements?empty():readAllRows(()=>db.from("project_expenses").select("id,project_id,category,amount,currency,payment_status,expense_date,created_at").order("id")),
+  !includeInvoices?empty():readAllRows(()=>db.from("project_payment_invoices").select("id,project_id,public_token,purpose,description,amount_kes,status,payer_email,created_at,paid_at").order("id")),
+  !includeBooks?empty():db.from("finance_books").select("id,slug,name,description").in("slug",FINANCE_BOOKS.map(b=>b.slug))
  ]);
  const error=projects.error||revenues.error||memberships.error||expenses.error||invoices.error;
  if(error)throw new Error("The Finance Office could not verify all project financial records. No totals are shown.");
  const list=projects.data||[];
  const bookList=books.error?[]:books.data||[];
  const bookIds=bookList.map((b:any)=>b.id);
- const entries=bookIds.length?await readAllRows(()=>db.from("finance_book_entries")
-  .select("id,book_id,entry_type,amount_kes,status,entry_date,description,category,reference,created_at").in("book_id",bookIds).order("id")):
-  {data:[],error:books.error,count:0};
- const bookReady=!books.error&&!entries.error&&bookList.length===FINANCE_BOOKS.length;
  const ownerIds=[...new Set(list.map((p:any)=>p.owner_id).filter(Boolean))] as string[];
- const ownerR=ownerIds.length?await db.from("profiles").select("id,stage_name,full_name,email").in("id",ownerIds):{data:[],error:null};
+ const [entries,ownerR]=await Promise.all([
+  includeBooks&&bookIds.length?readAllRows(()=>db.from("finance_book_entries").select("id,book_id,entry_type,amount_kes,status,entry_date,description,category,reference,created_at").in("book_id",bookIds).order("id")):{data:[],error:books.error,count:0},
+  includeOwners&&ownerIds.length?db.from("profiles").select("id,stage_name,full_name,email").in("id",ownerIds):{data:[],error:null}
+ ]);
+ const bookReady=includeBooks&&!books.error&&!entries.error&&bookList.length===FINANCE_BOOKS.length;
  if(ownerR.error)throw new Error("Finance owner records could not be verified.");
  const ownerById=new Map((ownerR.data||[]).map((p:any)=>[p.id,p.stage_name||p.full_name||p.email||"Owner unassigned"]));
  const rows=asMovements(revenues.data||[],memberships.data||[],expenses.data||[]);
@@ -84,7 +86,7 @@ export async function loadFinanceOfficeData(){
  const posted=rows.filter(row=>row.verified&&row.currency==="KES");
  const totalIn=posted.filter(row=>row.kind==="income").reduce((acc,row)=>acc+row.amount,0);
  const totalOut=posted.filter(row=>row.kind==="expense").reduce((acc,row)=>acc+row.amount,0);
- return {projects:list,ownerById,rows,invoices:invoices.data||[],totals,books:bookList,bookReady,bookDataAvailable:!books.error&&!entries.error,bookTotals,
+ return {projects:list,ownerById,rows,invoices:invoices.data||[],totals,books:bookList,bookReady,bookDataAvailable:includeBooks&&!books.error&&!entries.error,bookTotals,
    financeBooks:FINANCE_BOOKS,TUKO_PROJECT_ID,totalIn,totalOut,
    memberTransactions:memberships.data||[],bookEntries:entries.data||[]};
 }

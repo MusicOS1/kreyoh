@@ -1,6 +1,7 @@
 "use server";
 
 import {redirect} from "next/navigation";
+import {validateStudioInvitees,parseStudioTime,notifyStudioInvitees} from "../../../../lib/studioInvitations";
 import {revalidatePath} from "next/cache";
 import {requireControlRoomPermission} from "../../../../lib/controlRoom";
 import {createAdminClient} from "../../../../lib/supabase/admin";
@@ -12,12 +13,6 @@ const read=(form:FormData,key:string)=>String(form.get(key)||"").trim();
 const url="/admin/studio-sessions";
 function message(projectId:string,text:string):never{
  redirect(url+"?project_id="+encodeURIComponent(projectId)+"&error="+encodeURIComponent(text));
-}
-function eatDate(value:string):string|null{
- if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value))return null;
- const parsed=new Date(value+":00+03:00");
- if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,16)!==new Date(parsed.getTime()).toISOString().slice(0,16))return null;
- return parsed.toISOString();
 }
 /** Platform-wide administrative session creation. No project membership is added. */
 export async function createPlatformStudioSession(form:FormData){
@@ -35,7 +30,7 @@ export async function createPlatformStudioSession(form:FormData){
  const memberIds=Array.from(new Set(form.getAll("participants").map(String).filter(Boolean)));
  if(memberIds.length>200||[...memberIds,producerId,engineerId].filter(Boolean).some(value=>!uuid.test(value!)))
   message(projectId,"Choose valid project participants (up to 200 at a time).");
- const start=eatDate(read(form,"starts_at")),end=read(form,"ends_at")?eatDate(read(form,"ends_at")):null;
+ const start=parseStudioTime(read(form,"starts_at")),end=read(form,"ends_at")?parseStudioTime(read(form,"ends_at")):null;
  if(!start||read(form,"ends_at")&&!end)message(projectId,"Enter a valid session date and time.");
  if(end&&Date.parse(end)<=Date.parse(start))message(projectId,"The end time must be after the start.");
  const backlog=read(form,"is_backlog")==="true";
@@ -47,7 +42,8 @@ export async function createPlatformStudioSession(form:FormData){
  if(mediaUrl){try{const parsed=new URL(mediaUrl);if(!["https:","http:"].includes(parsed.protocol))throw Error("Invalid URL");}catch{message(projectId,"Use a valid media folder URL.");}}
  // Project track and participants must belong to this project. This is
  // separate from whether the platform admin belongs to the project.
- await requireStudioScope(admin,projectId,null,trackId,[...memberIds,producerId||"",engineerId||""]);
+ await requireStudioScope(admin,projectId,null,trackId,[producerId||"",engineerId||""]);
+ const members=await validateStudioInvitees(admin,projectId,memberIds);
  const {data:created,error:createError}=await admin.from("studio_sessions").insert({
   project_id:projectId,track_id:trackId,starts_at:start,ends_at:end,
   location:location||null,producer_id:producerId,engineer_id:engineerId,
@@ -76,12 +72,10 @@ export async function createPlatformStudioSession(form:FormData){
    participants:memberIds.length,producer_id:producerId,engineer_id:engineerId}
  });
  if(auditError)failures.push("Platform audit needs attention");
- if(!backlog&&memberIds.length){
-  const {error:notificationError}=await admin.from("notifications").insert(memberIds.filter(user_id=>user_id!==actor.id).map(user_id=>({
-   user_id,project_id:projectId,type:"session_scheduled",title:"Studio session scheduled",
-   entity_type:"session",entity_id:id
-  })));
-  if(notificationError)failures.push("Participant notifications need attention");
+ if(!backlog&&!failures.includes("Participant assignment needs attention")){
+  const assigned=[producerId,engineerId].filter((id):id is string=>Boolean(id));
+  assigned.forEach(id=>members.add(id));
+  try{await notifyStudioInvitees(admin,{ids:[...memberIds,...assigned],members,actorId:actor.id,projectId,sessionId:id,start,end,location:location||null});}catch{failures.push("Participant notifications need attention");}
  }
  revalidatePath(url);revalidatePath("/studio-sessions");revalidatePath("/workspace");
  redirect(url+"?project_id="+encodeURIComponent(projectId)+"&created="+encodeURIComponent(id)+(failures.length?"&warning="+encodeURIComponent(failures.join("; ")):""));

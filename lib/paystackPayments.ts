@@ -51,7 +51,7 @@ async function paystackRequest<T>(path:string,method:"GET"|"POST",payload?:unkno
 }
 
 export async function initializePaystack(args:{
-  email:string;amountKes:number;reference:string;invoiceId:string;projectId:string;purpose:string;
+  email:string;amountKes:number;reference:string;invoiceId:string;projectId:string|null;purpose:string;
 }){
   const base=paystackSiteUrl();
   const result=await paystackRequest<{status:boolean;data:{authorization_url:string;reference:string}}>("/transaction/initialize","POST",{

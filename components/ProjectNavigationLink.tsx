@@ -17,5 +17,5 @@ export default function ProjectNavigationLink({onClick,prefetch,...props}:Compon
   form.set('next',entry.searchParams.get('next')||'/member-dashboard');
   startTransition(async()=>{await selectProject(form);});
  }
- return <Link {...props} prefetch={entry?false:prefetch} onClick={navigate}/>;
+ return <Link {...props} prefetch={entry?false:prefetch??false} onClick={navigate}/>;
 }

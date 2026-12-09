@@ -24,8 +24,10 @@ export async function requestReset(formData:FormData) {
     failure=result.error;
   }catch(error){failure=error;}
   if(failure){
+    const reason=classifyAuthFailure(failure);
     await recordAuthDiagnostic({event:"password_reset_request_failed",
-      surface:"forgot_password",reason:classifyAuthFailure(failure)});
+      surface:"forgot_password",reason});
+    if(reason==="rate_limited")redirect("/forgot-password?rate=1");
     redirect("/forgot-password?error=Email%20service%20is%20unavailable.%20Please%20try%20again%20later.");
   }
   // Supabase deliberately does not reveal whether this email is registered.

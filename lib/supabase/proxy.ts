@@ -12,6 +12,7 @@ import {
 const PUBLIC_ROUTES = [
   "/",
   "/about",
+  "/android",
   "/listen",
   "/privacy",
   "/terms",
@@ -27,6 +28,7 @@ const PUBLIC_ROUTES = [
   "/auth/recovery",
   "/auth/signout",
   "/api/session/status",
+  "/api/android-update",
   "/api/signup/name-availability",
   "/api/auth/recovery-telemetry",
   // Anonymous, untrusted endpoints: each route independently validates its
@@ -121,6 +123,8 @@ export async function updateSession(
     result.headers.set("Cache-Control", "private, no-store");
     return result;
   }
+  // Public GETs without auth credentials need no remote token validation. Private routes and signed-in sessions keep the existing checks.
+  if ((request.method==="GET"||request.method==="HEAD") && isPublicRoute(pathname) && !request.headers.has("authorization") && !request.cookies.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name))) return finish();
   function unavailable() {
     return finish(new NextResponse(authRecoveryHtml, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "5" } }));
   }

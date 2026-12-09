@@ -1,0 +1,49 @@
+name: Android messaging preview APK
+on:
+  push:
+    branches: [kre-5-isolated-sweep]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Configure optional Firebase client
+        env:
+          FIREBASE_CLIENT: ${{ secrets.FACKTS_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$FIREBASE_CLIENT" ]; then
+            printf '%s' "$FIREBASE_CLIENT" | base64 -d > android/app/google-services.json
+          else
+            echo 'Firebase app configuration missing'; exit 1
+          fi
+      - name: Build and lint
+        working-directory: android
+        env:
+          PREVIEW_ORIGIN: https://kreyoh-git-kre-5-isolated-sweep-fackts-africa-groups-projects.vercel.app
+        run: |
+          set -euo pipefail
+          if [ -f app/google-services.json ]; then
+            : "${PREVIEW_ORIGIN:?Configure the isolated preview origin first}"
+            [[ "$PREVIEW_ORIGIN" == https://kreyoh-*.vercel.app ]] || exit 1
+          else
+            PREVIEW_ORIGIN=https://kreyoh-compile-only.invalid.vercel.app
+          fi
+          gradle --no-daemon -PrequireFacktsPush=true -PfacktsBaseUrl="$PREVIEW_ORIGIN" :app:assembleDebug :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fackts-music-0.4.0-isolated-device-preview
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+def hasFirebaseConfig = file('google-services.json').exists()
+if (hasFirebaseConfig) apply plugin: 'com.google.gms.google-services'
+if (providers.gradleProperty('requireFacktsPush').orElse('false').get() == 'true' && !hasFirebaseConfig) throw new GradleException('Firebase messaging configuration is required for a public release.')
+dependencies { implementation 'com.google.firebase:firebase-messaging:24.1.2' }
+
+def origin = providers.gradleProperty('facktsBaseUrl').orElse('https://music.facktsafrica.co.ke').get()
+def uri = new URI(origin)
+if (uri.scheme != 'https' || !uri.host || uri.userInfo || uri.query || uri.fragment || !(uri.path in ['', '/']) || !(uri.host == 'music.facktsafrica.co.ke' || uri.host.endsWith('.vercel.app'))) {
+    throw new GradleException('facktsBaseUrl must be the HTTPS FACKTS origin or an approved Vercel preview origin without a path.')
+}
+android {
+    namespace 'ke.co.facktsafrica.music'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ke.co.facktsafrica.music.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 4
+        versionName '0.4.0-beta'
+        buildConfigField 'boolean', 'PUSH_CONFIGURED', hasFirebaseConfig.toString()
+        buildConfigField 'String', 'BASE_URL', '"' + origin.replaceAll('/$', '') + '"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def brandRes = layout.buildDirectory.dir('generated/facktsBrand')
+def copyBrand = tasks.register('copyFacktsBrand', Copy) {
+    from rootProject.file('../public/branding/fackts-music-logo.png')
+    into brandRes.map { it.dir('drawable-nodpi') }
+    rename { 'fackts_music_logo.png' }
+}
+android.sourceSets.main.res.srcDir(brandRes)
+tasks.named('preBuild').configure { dependsOn(copyBrand) }

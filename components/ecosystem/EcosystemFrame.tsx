@@ -1,4 +1,5 @@
 'use client';
+import {useAndroidRelease} from "../AndroidUpdateProvider";
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -11,6 +12,7 @@ import {
   type WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './EcosystemFrame.module.css';
+import {useAndroidDownloadVisibility,markAndroidDownloadRequested} from '../useAndroidDownloadVisibility';
 export default function EcosystemFrame({
   identity,
   active = 'listener',
@@ -53,6 +55,8 @@ export default function EcosystemFrame({
     } else setOpen(true);
   };
   const listening = active === 'listener';
+  const showAndroidDownload=useAndroidDownloadVisibility();
+  const {downloadUrl:ANDROID_APK_URL}=useAndroidRelease();
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -96,6 +100,7 @@ export default function EcosystemFrame({
       <nav aria-label="Workspace navigation" className={styles.links}>
         {navigationLinks.map((link, index) => (
           <Link
+            prefetch={false}
             key={link.label}
             href={workspaceHref(link.href, active)}
             aria-current={matches(link.href) ? 'page' : undefined}
@@ -112,7 +117,7 @@ export default function EcosystemFrame({
         <section className={styles.projectCurrent} aria-label="Selected project">
           <small>CURRENT PROJECT</small>
           <strong>{projects.find(item=>item.id===projectId)?.name || projects[0].name || projects[0].code || 'Project'}</strong>
-          {projects.length > 1 && <details className={styles.projectChanger}>
+          {projects.length > 1 && !(active === "artist" && pathname === "/workspaces/artist") && <details className={styles.projectChanger}>
             <summary>Change project &amp; tracks</summary>
             <form action={selectProject} className={styles.project}>
               <input type="hidden" name="next" value={active === 'artist' ? '/workspaces/artist' : pathname} />
@@ -130,27 +135,27 @@ export default function EcosystemFrame({
         {active === 'artist' ? (
           <details className={styles.moreTools}>
             <summary>More artist tools</summary>
-            <Link href="/people">Collaborators</Link>
-            <Link href="/splits">Credits & splits</Link>
-            <Link href="/releases">Prepare project release</Link>
-            <Link href="/professional-record">Professional record</Link>
-            <Link href="/opportunities">Opportunities</Link>
-            <Link href="/messages">Messages</Link>
-            <Link href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
-            <Link href="/professional-onboarding">Verification</Link>
-            <Link href="/help">Help</Link>
+            <Link prefetch={false} href="/people">Collaborators</Link>
+            <Link prefetch={false} href="/releases">Prepare project release</Link>
+            <Link prefetch={false} href="/professional-record">Professional record</Link>
+            <Link prefetch={false} href="/opportunities">Opportunities</Link>
+            <Link prefetch={false} href="/messages">Messages</Link>
+            <Link prefetch={false} href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
+            <Link prefetch={false} href="/professional-onboarding">Verification</Link>
+            <Link prefetch={false} href="/help">Help</Link>
           </details>
         ) : (
           <>
-            <Link href="/messages">Messages</Link>
-            <Link href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
-            <Link href="/professional-record">My professional record</Link>
-            <Link href="/professional-onboarding">Professional onboarding</Link>
-            <Link href="/help">Help & guidance</Link>
+            <Link prefetch={false} href="/messages">Messages</Link>
+            <Link prefetch={false} href="/inbox">Notifications{identity?.unread ? ` · ${identity.unread}` : ''}</Link>
+            <Link prefetch={false} href="/professional-record">My professional record</Link>
+            <Link prefetch={false} href="/professional-onboarding">Professional onboarding</Link>
+            <Link prefetch={false} href="/help">Help & guidance</Link>
           </>
         )}
       </div>
-      <Link href="/fan" className={styles.listen}>
+      {showAndroidDownload&&<a href={ANDROID_APK_URL} onClick={()=>{markAndroidDownloadRequested();setOpen(false);}} className={styles.listen}>↓ Get the Android app</a>}
+      <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>
     </>
@@ -165,6 +170,7 @@ export default function EcosystemFrame({
     : active === 'artist' ? [
         { label: 'Home', href: '/workspaces/artist' },
         { label: 'Tracks', href: '/tracks#project-player' },
+        { label: 'Credits', href: '/splits' },
         { label: 'Releases', href: '/billboard/submit' },
         { label: 'Finance', href: '/finance' },
         { label: 'Payments', href: '/payments' },
@@ -217,11 +223,12 @@ export default function EcosystemFrame({
       <nav className={styles.bottom} aria-label="Mobile primary navigation">
         {bottom.map((item, index) => (
           <Link
+            prefetch={false}
             key={item.label}
             href={workspaceHref(item.href, active)}
             aria-current={matches(item.href) ? 'page' : undefined}
           >
-            <span aria-hidden="true">{['◈', '▦', '◇', '♫'][index]}</span>
+            <span aria-hidden="true">{['◈', '♫', '◇', '▦', '◷', '↗'][index % 6]}</span>
             {item.label}
           </Link>
         ))}

@@ -13,3 +13,6 @@ export function productionFileError(name: string, type: string, size: number, ki
   return /^audio\//.test(type) && /\.(wav|mp3|flac|aiff?|m4a|ogg|aac|opus)$/i.test(name) ? null : 'Choose supported audio (WAV, MP3, FLAC, AIFF, M4A, OGG, AAC or Opus).';
 }
 export function partCount(size: number) { return Math.ceil(size / PRODUCTION_PART_SIZE); }
+
+// 2 MiB leaves room under Vercel's request body limit and divides the 16 MiB part exactly.
+export const PRODUCTION_RELAY_CHUNK_SIZE=2*1024**2;

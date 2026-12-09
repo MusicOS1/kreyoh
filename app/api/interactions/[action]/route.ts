@@ -1,6 +1,7 @@
-import {updateSplitPlan} from '../../../splits/actions';
+import {updateSplitPlan,saveTrackCredit,saveExternalTrackCredit} from '../../../splits/actions';
 import {commentOnTrack,deleteTrackNote} from '../../../tracks/actions';
 import {getWorkspace} from '../../../../lib/workspace';
+import {getChatAccount} from '../../../../lib/chatAccount';
 import {uuidPattern} from '../../../../lib/community';
 import {conversationSnapshot} from '../../../../lib/conversationSnapshot';
 import {sendMessage,markConversationRead,blockMember} from '../../../messages/actions';
@@ -36,12 +37,14 @@ export async function POST(request: Request, context: { params: Promise<{ action
       releaseManage: form => manageRelease({ message: '' }, form),
       bulkApprove: form => bulkApprovePending({ message: '', ok: false }, form),
       helper: form => askMusicHelper({}, form),
+      trackCredit: saveTrackCredit,
+      externalTrackCredit: saveExternalTrackCredit,
       split: async form => {
         const result=await updateSplitPlan({},form);if(!result.success)return result;
         const {admin,activeProjects}=await getWorkspace();const projectId=String(form.get('project_id')||''),trackId=String(form.get('track_id')||'');
         if(!activeProjects.some((project:any)=>project.id===projectId))return result;
         const [rows,plan]=await Promise.all([
-          admin.from('track_splits').select('id,contributor_id,contribution_role,percentage,status,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)').eq('project_id',projectId).eq('track_id',trackId).order('created_at'),
+          admin.from('track_splits').select('id,contributor_id,external_credit_id,contribution_role,percentage,status,confirmed_at,profiles!track_splits_contributor_id_fkey(full_name,stage_name,nickname)').eq('project_id',projectId).eq('track_id',trackId).order('created_at'),
           admin.from('track_split_plans').select('version,status').eq('project_id',projectId).eq('track_id',trackId).maybeSingle()
         ]);
         if(rows.error||plan.error)return {...result,success:result.success+' Reload this proposal to see its current version.'};
@@ -78,12 +81,12 @@ export async function POST(request: Request, context: { params: Promise<{ action
         case 'conversation': {
           const snapshot=await conversationSnapshot(input.other,input.before);
           if(!snapshot) return Response.json({ok:false,error:'Conversation unavailable.'},{status:403,headers});
-          if(!input.before)await markConversationRead(input.other);
+          if(!input.before&&snapshot.messages.some(message=>message.sender_id===input.other&&!message.read_at))await markConversationRead(input.other);
           value={messages:snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked};break;
         }
         case 'notificationRead': {
           if(input.id!==undefined&&(typeof input.id!=='string'||!uuidPattern.test(input.id)))throw new Error('Invalid notification');
-          const {supabase,user}=await getWorkspace();
+          const {supabase,user}=await getChatAccount();
           let query=supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id);
           query=input.id?query.eq('id',input.id):query.is('read_at',null);
           const {error}=await query;if(error)throw error;value={ok:true};break;

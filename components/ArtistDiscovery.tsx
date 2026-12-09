@@ -1,11 +1,12 @@
 "use client";
 import {useMemo,useState} from "react";
+import {releasePath} from "../lib/releaseLinks";
 import Link from "next/link";
 import MixtapeArtistStage from "./MixtapeArtistStage";
 import type {MusicArtist} from "../lib/musicArtistsTypes";
 import {releaseHasArtist} from "../lib/releaseArtistMatch";
 
-type Release={attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;has_cover:boolean;collection:string;genre?:string;release_at:string;votes:number};
+type Release={public_slug?:string|null;attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;has_cover:boolean;collection:string;genre?:string;release_at:string;votes:number};
 type ArtistEntry=MusicArtist&{catalogueOnly?:boolean};
 
 function youtubeEmbed(url:string) {
@@ -107,7 +108,7 @@ export default function ArtistDiscovery({
       </button>
       <div><strong>{release.title}</strong><small>{release.collection||"Single"}</small></div>
       <button type="button" onClick={()=>onPlay(release)}>▶ Listen</button>
-      <Link href={"/billboard/"+release.id} aria-label={"View "+release.title+" release details"}>Details ↗</Link>
+      <Link href={releasePath(release)} aria-label={"View "+release.title+" release details"}>Details ↗</Link>
      </article>)}</div>}
    </section>
    {!selectedArtist.catalogueOnly&&<section className="fm-fan-artist-panel fm-fan-artist-about" id="fan-artist-story">

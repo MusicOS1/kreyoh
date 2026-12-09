@@ -1,10 +1,11 @@
 import {createAdminClient} from "../../../../lib/supabase/admin";
-import {isPurposeAllowedForPaymentMode} from "../../../../lib/paystackPaymentPolicy";
+import {isPurposeAllowedForPaymentMode,isolatedFinancePreview} from "../../../../lib/paystackPaymentPolicy";
 import {initializePaystack,paymentConfig,sameOrigin,validPayerEmail} from "../../../../lib/paystackPayments";
 
 export async function POST(request:Request){
   if(!sameOrigin(request))return Response.json({error:"Invalid checkout origin."},{status:403});
   try{
+    if(process.env.VERCEL_ENV==="preview"&&!isolatedFinancePreview())return Response.json({error:"Preview checkout requires the isolated test database."},{status:503});
     const {mode}=paymentConfig();
     const input=await request.json();
     const token=String(input?.token||"");

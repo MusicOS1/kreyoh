@@ -59,7 +59,7 @@ export default function FinancePortalShell({children,email,superAdmin}:{
   "/finance-office/fan-payments":"♡",
   "/finance-office/reports":"▥",
  };
- const links=(items:typeof nav,showIcons=false,selected=active)=>items.map(item=><Link key={item.href} href={item.href}
+ const links=(items:typeof nav,showIcons=false,selected=active)=>items.map(item=><Link prefetch={false} key={item.href} href={item.href==="/finance-office/reports"&&active==="/finance-office/partners/third-culture"?"/finance-office/reports/detail":item.href}
   aria-current={selected===item.href?"page":undefined}
   aria-label={item.title}
   className={selected===item.href?styles.active:""} title={item.title}>
@@ -68,7 +68,7 @@ export default function FinancePortalShell({children,email,superAdmin}:{
  return <div className={styles.shell+" "+(collapsed?styles.collapsed:"")}>
   <aside className={styles.sidebar} aria-label="Finance portal sidebar">
    <div className={styles.sideHead}>
-    {!collapsed&&<Link href="/finance-office" className={styles.brand}>FACKTS <span>MUSIC</span><small>Finance Office</small></Link>}
+    {!collapsed&&<Link prefetch={false} href="/finance-office" className={styles.brand}>FACKTS <span>MUSIC</span><small>Finance Office</small></Link>}
     <button type="button" className={styles.collapseButton} aria-expanded={!collapsed}
       aria-label={collapsed?"Expand Finance sidebar":"Collapse Finance sidebar"} title={collapsed?"Expand menu":"Collapse menu"}
       onClick={toggleSidebar}>{collapsed?"›":"‹"}</button>
@@ -76,14 +76,14 @@ export default function FinancePortalShell({children,email,superAdmin}:{
    <nav className={styles.links} aria-label="Finance portal navigation">{links(nav,collapsed)}</nav>
    <div className={styles.foot}>
     {!collapsed&&<span>Signed in as {email}</span>}
-    {superAdmin&&!collapsed&&<Link href="/admin">Open Super Admin Control Room</Link>}
+    {superAdmin&&!collapsed&&<Link prefetch={false} href="/admin">Open Super Admin Control Room</Link>}
     <form action="/auth/signout?next=/finance-office/login" method="post"><button type="submit" aria-label="Sign out of Finance Office">{collapsed?"↪":"Sign out"}</button></form>
    </div>
   </aside>
   <div className={styles.main}>
    <header className={styles.top}>
     <div><strong>FACKTS Music · Finance</strong><p>Business, partner and artist accounts stay separate</p></div>
-    {superAdmin?<Link href="/admin">Super Admin</Link>:<span className={styles.role}>Finance team</span>}
+    {superAdmin?<Link prefetch={false} href="/admin">Super Admin</Link>:<span className={styles.role}>Finance team</span>}
    </header>
    <div className={styles.mobileTop}>
     <button type="button" onClick={()=>setMobileMenu(x=>!x)} aria-controls="finance-mobile-sections"

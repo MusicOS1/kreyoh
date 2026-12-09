@@ -4,10 +4,10 @@ import {readFileSync} from "node:fs";
 const file=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("global full-access administrator is independent of project membership",()=>{
  const code=file("lib/controlRoom.ts");
- const fn=code.slice(code.indexOf("export async function isSuperAdmin"),code.indexOf("export async function isControlRoomUser"));
+ const fn=code.slice(code.indexOf("const activeGrant="),code.indexOf("export async function isControlRoomUser"));
  assert.match(fn,/control_room_admins/);
- assert.match(fn,/grant\?\.active === true/);
- assert.match(fn,/grant\.permissions\.includes\("all"\)/);
+ assert.match(fn,/data\?\.active===true/);
+ assert.match(fn,/\(await activeGrant\(userId\)\)\.includes\("all"\)/);
  assert.doesNotMatch(fn,/project_members|Super Admin/);
 });
 test("only full-access administrators grant project-independent Control Room access",()=>{

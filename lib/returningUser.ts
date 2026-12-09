@@ -1,6 +1,7 @@
 import {cache} from 'react';
+import {cookies} from 'next/headers';
 import {professionalIdentityTypes} from './professionalIdentity';
-import {createClient} from './supabase/server';
+import {verifiedSession} from './verifiedSession';
 import {createAdminClient} from './supabase/admin';
 import {workspaceOptions,type HeaderIdentity} from './workspaceExperience';
 const first=(value:any)=>Array.isArray(value)?value[0]:value;
@@ -19,7 +20,9 @@ export async function loadIdentityForUser(user:{id:string;email?:string}):Promis
 }
 export const returningUser=cache(async()=>{
  if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)return null;
- const {data:{user},error}=await (await createClient()).auth.getUser();
+ const cookieStore=await cookies();
+ if(!cookieStore.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name)))return null;
+ const {data:{user},error}=await verifiedSession();
  if(error||!user)return null;
  try{return await loadIdentityForUser(user);}catch{return null;}
 });

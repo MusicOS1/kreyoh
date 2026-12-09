@@ -1,36 +1,64 @@
 "use client";
 import {createContext,useContext,useEffect,useRef,useState,useCallback,type FormEvent} from 'react';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
+import {loadChatAppearance,saveChatAppearance,sharedWallpaperKey} from '../lib/chatAppearanceStorage';
 export type ChatMessage={id:string;body:string;sender_id:string;created_at:string;read_at:string|null};
 type Snapshot={messages:ChatMessage[];disabled:boolean;blocked:boolean};
 export type ChatWallpaper="studio"|"embers"|"midnight"|"graphite"|"custom";
 export type ChatAppearance={wallpaper:ChatWallpaper;image?:string};
 const WALLPAPERS:ChatWallpaper[]=["studio","embers","midnight","graphite","custom"];
-const Context=createContext<{snapshot:Snapshot;refresh:()=>Promise<void>;appearance:ChatAppearance;setAppearance:(next:ChatAppearance)=>boolean}|null>(null);
+const Context=createContext<{snapshot:Snapshot;refresh:(force?:boolean)=>Promise<void>;appendSent:(message:ChatMessage)=>void;appearance:ChatAppearance;setAppearance:(next:ChatAppearance,all?:boolean)=>Promise<boolean>}|null>(null);
 export const useConversation=()=>useContext(Context);
-export function ConversationProvider({other,initial,before,children}:{other:string;initial:Snapshot;before?:string;children:React.ReactNode}){
+export function ConversationProvider({other,viewerId,initial,before,children}:{other:string;viewerId:string;initial:Snapshot;before?:string;children:React.ReactNode}){
  const[snapshot,setSnapshot]=useState(initial),[error,setError]=useState('');
  const[appearance,setAppearanceState]=useState<ChatAppearance>({wallpaper:"studio"});
- const revision=useRef(0),alive=useRef(true);
+ const revision=useRef(0),alive=useRef(true),inFlight=useRef(false),queued=useRef(false);
+ const appearanceRevision=useRef(0);
+ const storageKey="fackts:chat:appearance:v2:"+viewerId+":"+other;
+ const sharedKey=sharedWallpaperKey(viewerId);
  useEffect(()=>{
+  let cancelled=false;const version=appearanceRevision.current;
+  void loadChatAppearance(storageKey,sharedKey).then(saved=>{
+   if(!cancelled&&version===appearanceRevision.current&&saved&&WALLPAPERS.includes(saved.wallpaper)&&(saved.wallpaper!=="custom"||saved.image?.startsWith("data:image/jpeg;base64,")))setAppearanceState(saved);
+  });
+  return()=>{cancelled=true;};
+ },[storageKey,sharedKey]);
+ const setAppearance=useCallback(async(next:ChatAppearance,all=false)=>{
+  const version=++appearanceRevision.current;
+  const saved=await saveChatAppearance(all?sharedKey:storageKey,next,all?viewerId:undefined);
+  if(saved&&alive.current&&version===appearanceRevision.current)setAppearanceState(next);
+  return saved;
+ },[storageKey,sharedKey,viewerId]);
+ const appendSent=useCallback((message:ChatMessage)=>{
+  revision.current++;
+  setSnapshot(previous=>previous.messages.some(item=>item.id===message.id)?previous:{...previous,messages:[...previous.messages,message].slice(-100)});
+ },[]);
+ const refresh=useCallback(async(force=false):Promise<void>=>{
+  if(inFlight.current){if(force)queued.current=true;return;}
+  inFlight.current=true;
   try{
-   const saved=window.localStorage.getItem("fackts:chat:appearance:"+other);
-   if(!saved)return;
-   const parsed=JSON.parse(saved) as ChatAppearance;
-   if(WALLPAPERS.includes(parsed.wallpaper) && (parsed.wallpaper!=="custom"||(typeof parsed.image==="string"&&parsed.image.startsWith("data:image/jpeg;base64,"))))setAppearanceState(parsed);
-  }catch{/* Private browser settings may be unavailable; chat still works. */}
- },[other]);
- const setAppearance=useCallback((next:ChatAppearance)=>{
-  try{window.localStorage.setItem("fackts:chat:appearance:"+other,JSON.stringify(next));setAppearanceState(next);return true;}
-  catch{return false;}
- },[other]);
- const refresh=useCallback(async()=>{
-  const current=++revision.current;
-  try{const next=await backgroundInteraction<Snapshot>('conversation',{other,before});if(alive.current&&current===revision.current){setSnapshot(next);setError('');}}
-  catch{if(alive.current&&current===revision.current)setError('Messages could not be refreshed. Reconnect to retry.');}
+   do{
+    queued.current=false;const current=++revision.current;
+    try{
+     const next=await backgroundInteraction<Snapshot>('conversation',{other,before});
+     if(alive.current&&current===revision.current){
+      setSnapshot(previous=>previous.disabled===next.disabled&&previous.blocked===next.blocked&&previous.messages.length===next.messages.length&&previous.messages.every((m,i)=>m.id===next.messages[i].id&&m.read_at===next.messages[i].read_at&&m.body===next.messages[i].body)?previous:next);
+      setError('');
+     }
+    }catch{if(alive.current&&current===revision.current)setError('Messages could not be refreshed. Reconnect to retry.');}
+   }while(queued.current&&alive.current);
+  }finally{inFlight.current=false;}
  },[other,before]);
- useEffect(()=>{alive.current=true;if(!before)void refresh();const timer=setInterval(()=>{if(!before&&document.visibilityState==='visible')void refresh();},10000);return()=>{alive.current=false;clearInterval(timer)};},[refresh,before]);
- return <Context.Provider value={{snapshot,refresh,appearance,setAppearance}}>{children}{error&&<p role="status">{error} <button onClick={()=>void refresh()}>Retry</button></p>}</Context.Provider>;
+ useEffect(()=>{
+  alive.current=true;
+  const visible=()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh(true);};
+  // Initial messages were already rendered by the server. Avoid a duplicate full query on mount.
+  const first=setTimeout(()=>{if(!before)void refresh();},1000);
+  const timer=setInterval(()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh();},15000);
+  window.addEventListener('fm-new-message',visible);window.addEventListener('online',visible);document.addEventListener('visibilitychange',visible);
+  return()=>{alive.current=false;revision.current++;clearTimeout(first);clearInterval(timer);window.removeEventListener('fm-new-message',visible);window.removeEventListener('online',visible);document.removeEventListener('visibilitychange',visible);};
+ },[refresh,before]);
+ return <Context.Provider value={{snapshot,refresh,appendSent,appearance,setAppearance}}>{children}{error&&<p role="status">{error} <button onClick={()=>void refresh()}>Retry</button></p>}</Context.Provider>;
 }
 
 /** Uses the visible viewport so iOS/Android keyboards never cover the composer. */
@@ -87,7 +115,7 @@ export function MessageComposer({other,disabled}:{other:string;disabled:boolean}
   event.preventDefault();if(unavailable||lock.current||!draft.trim())return;
   const body=draft;lock.current=true;setPending(true);setError('');
   const data=new FormData();data.set('recipient',other);data.set('body',body);
-  try{const result=await backgroundInteraction<{error:string;sent:number}>('messageSend',data);if(result.error)throw new Error(result.error);setDraft(current=>current===body?'':current);await context?.refresh();input.current?.focus();}
+  try{const result=await backgroundInteraction<{error:string;sent:number;message?:ChatMessage}>('messageSend',data);if(result.error)throw new Error(result.error);setDraft(current=>current===body?'':current);if(result.message)context?.appendSent(result.message);void context?.refresh(true);input.current?.focus();}
   catch(error){setError(error instanceof Error?error.message:'Message could not be sent. Your text is kept.');}
   finally{lock.current=false;setPending(false);}
  }
@@ -118,5 +146,5 @@ export function MessageComposer({other,disabled}:{other:string;disabled:boolean}
 export function MemberBlock({other,blocked}:{other:string;blocked:boolean}){
  const context=useConversation();const current=context?.snapshot.blocked??blocked;
  const[pending,setPending]=useState(false),[notice,setNotice]=useState('');
- return <form className="fm-chat-block" onSubmit={async event=>{event.preventDefault();if(pending)return;setPending(true);const data=new FormData();data.set('recipient',other);data.set('operation',current?'unblock':'block');try{const result=await backgroundInteraction<{message:string}>('memberBlock',data);setNotice(result.message);await context?.refresh();}catch{setNotice('Could not change block settings. Try again.');}finally{setPending(false);}}}><button disabled={pending}>{current?'Unblock member':'Block member'}</button>{notice&&<p role="status">{notice}</p>}</form>;
+ return <form className="fm-chat-block" onSubmit={async event=>{event.preventDefault();if(pending)return;setPending(true);const data=new FormData();data.set('recipient',other);data.set('operation',current?'unblock':'block');try{const result=await backgroundInteraction<{message:string}>('memberBlock',data);setNotice(result.message);await context?.refresh(true);}catch{setNotice('Could not change block settings. Try again.');}finally{setPending(false);}}}><button disabled={pending}>{current?'Unblock member':'Block member'}</button>{notice&&<p role="status">{notice}</p>}</form>;
 }
