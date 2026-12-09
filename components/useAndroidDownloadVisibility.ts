@@ -1,6 +1,6 @@
 "use client";
 import {useSyncExternalStore} from "react";
-import {APK_DOWNLOAD_KEY,shouldShowAndroidDownload,isAndroidEmbeddedBrowser} from "../lib/androidDownloadVisibility";
+import {APK_DOWNLOAD_KEY,shouldShowAndroidDownload,isAndroidEmbeddedBrowser,shouldShowAndroidInstallPrompt} from "../lib/androidDownloadVisibility";
 const eventName="fm-android-download-preference";
 let requestedInTab=false;
 function requested(){
@@ -27,3 +27,5 @@ export function markAndroidDownloadRequested(){
 export function useEmbeddedAndroid(){
   return useSyncExternalStore(subscribe,()=>isAndroidEmbeddedBrowser(navigator.userAgent),serverSnapshot);
 }
+
+export function useAndroidInstallPromptVisibility(){return useSyncExternalStore(subscribe,()=>shouldShowAndroidInstallPrompt({userAgent:navigator.userAgent,standalone:matchMedia("(display-mode: standalone)").matches,requested:requested()}),serverSnapshot);}

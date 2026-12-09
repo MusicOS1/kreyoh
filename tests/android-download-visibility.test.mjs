@@ -27,3 +27,16 @@ test('all prominent APK links obey the same visibility rule',()=>{
 });
 
 test('anonymous browser users can reach the APK landing page',()=>{assert.match(read('lib/supabase/proxy.ts'),/PUBLIC_ROUTES\s*=\s*\[[\s\S]*?"\/android"/);});
+
+test('public listening install banner is Android-only, excludes installed app and remembers download',()=>{
+ const {shouldShowAndroidInstallPrompt,isPublicListeningPath}=module.exports;
+ assert.equal(shouldShowAndroidInstallPrompt(input),true);
+ assert.equal(shouldShowAndroidInstallPrompt({...input,userAgent:webview}),true);
+ for(const ua of [browser+' FacktsMusicAndroid/5','iPhone Safari','Windows Chrome','facebookexternalhit/1.1'])assert.equal(shouldShowAndroidInstallPrompt({...input,userAgent:ua}),false);
+ assert.equal(shouldShowAndroidInstallPrompt({...input,requested:true}),false);assert.equal(shouldShowAndroidInstallPrompt({...input,standalone:true}),false);
+ for(const path of ['/listen','/billboard','/billboard/uradi'])assert.equal(isPublicListeningPath(path),true);
+ for(const path of ['/billboard/submit','/billboard/SUBMIT','/billboard/uradi/private','/admin','/tracks'])assert.equal(isPublicListeningPath(path),false);
+ const provider=read('components/AndroidUpdateProvider.tsx'),banner=read('components/AndroidInstallPrompt.tsx');
+ assert.match(provider,/!publicBrowser&&shouldAnnounce/);assert.match(banner,/href=\{release.downloadUrl\}/);assert.match(banner,/sessionStorage.setItem\(dismissKey,"1"\)/);assert.doesNotMatch(banner,/showModal|<dialog/);
+ assert.match(read('components/AndroidInstallPrompt.module.css'),/body.has-music-player\) .banner\{display:none\}/);
+});
