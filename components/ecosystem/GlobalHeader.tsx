@@ -1,5 +1,6 @@
 'use client';
-import {ANDROID_APK_URL} from "../../lib/androidDownload";
+import {useAndroidRelease} from "../AndroidUpdateProvider";
+import {detectAndroidVersion} from "../../lib/androidRelease";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -29,6 +30,9 @@ export default function GlobalHeader({
   const showAndroidDownload=useAndroidDownloadVisibility(),embeddedAndroid=useEmbeddedAndroid();
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
+  const release=useAndroidRelease(),ANDROID_APK_URL=release.downloadUrl;
+  const [updateAvailable,setUpdateAvailable]=useState(false);
+  useEffect(()=>{const version=detectAndroidVersion(navigator.userAgent);setUpdateAvailable(version!==null&&version<release.versionCode);},[release.versionCode,embeddedAndroid]);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
@@ -124,6 +128,7 @@ export default function GlobalHeader({
         {identity && <Link prefetch={false} href="/fan?tab=My%20Library">Library</Link>}
       </nav>
       <div className={styles.actions}>
+        {updateAvailable&&<a className={styles.workspaceShortcut} href={ANDROID_APK_URL}>Update Android app</a>}
         {identity ? (
           <>
             {active === 'listener' && creatorWorkspace && (

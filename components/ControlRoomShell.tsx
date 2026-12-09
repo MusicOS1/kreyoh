@@ -33,6 +33,7 @@ const navigation = [
   { label: "Analytics", href: "/admin/analytics", group: "Intelligence", permission: "intelligence" },
   { label: "Music plays", href: "/admin/music-plays", group: "Intelligence", permission: "music" },
   { label: "Diagnostics & failures", href: "/admin/diagnostics", group: "Platform", permission: "system" },
+  { label: "App updates", href: "/admin/app-updates", group: "Platform", permission: "system" },
   { label: "System settings", href: "/admin/system", group: "Platform", permission: "system" },
 ];
 
