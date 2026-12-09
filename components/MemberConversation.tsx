@@ -1,13 +1,13 @@
 "use client";
 import {createContext,useContext,useEffect,useRef,useState,useCallback,type FormEvent} from 'react';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
-import {loadChatAppearance,saveChatAppearance} from '../lib/chatAppearanceStorage';
+import {loadChatAppearance,saveChatAppearance,sharedWallpaperKey} from '../lib/chatAppearanceStorage';
 export type ChatMessage={id:string;body:string;sender_id:string;created_at:string;read_at:string|null};
 type Snapshot={messages:ChatMessage[];disabled:boolean;blocked:boolean};
 export type ChatWallpaper="studio"|"embers"|"midnight"|"graphite"|"custom";
 export type ChatAppearance={wallpaper:ChatWallpaper;image?:string};
 const WALLPAPERS:ChatWallpaper[]=["studio","embers","midnight","graphite","custom"];
-const Context=createContext<{snapshot:Snapshot;refresh:(force?:boolean)=>Promise<void>;appendSent:(message:ChatMessage)=>void;appearance:ChatAppearance;setAppearance:(next:ChatAppearance)=>Promise<boolean>}|null>(null);
+const Context=createContext<{snapshot:Snapshot;refresh:(force?:boolean)=>Promise<void>;appendSent:(message:ChatMessage)=>void;appearance:ChatAppearance;setAppearance:(next:ChatAppearance,all?:boolean)=>Promise<boolean>}|null>(null);
 export const useConversation=()=>useContext(Context);
 export function ConversationProvider({other,viewerId,initial,before,children}:{other:string;viewerId:string;initial:Snapshot;before?:string;children:React.ReactNode}){
  const[snapshot,setSnapshot]=useState(initial),[error,setError]=useState('');
@@ -15,16 +15,17 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
  const revision=useRef(0),alive=useRef(true),inFlight=useRef(false),queued=useRef(false);
  const appearanceRevision=useRef(0);
  const storageKey="fackts:chat:appearance:v2:"+viewerId+":"+other;
+ const sharedKey=sharedWallpaperKey(viewerId);
  useEffect(()=>{
   let cancelled=false;const version=appearanceRevision.current;
-  void loadChatAppearance(storageKey).then(saved=>{
+  void loadChatAppearance(storageKey,sharedKey).then(saved=>{
    if(!cancelled&&version===appearanceRevision.current&&saved&&WALLPAPERS.includes(saved.wallpaper)&&(saved.wallpaper!=="custom"||saved.image?.startsWith("data:image/jpeg;base64,")))setAppearanceState(saved);
   });
   return()=>{cancelled=true;};
- },[storageKey]);
- const setAppearance=useCallback(async(next:ChatAppearance)=>{
+ },[storageKey,sharedKey]);
+ const setAppearance=useCallback(async(next:ChatAppearance,all=false)=>{
   const version=++appearanceRevision.current;
-  const saved=await saveChatAppearance(storageKey,next);
+  const saved=await saveChatAppearance(all?sharedKey:storageKey,next,all?viewerId:undefined);
   if(saved&&alive.current&&version===appearanceRevision.current)setAppearanceState(next);
   return saved;
  },[storageKey]);
