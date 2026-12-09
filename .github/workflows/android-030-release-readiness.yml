@@ -1,0 +1,41 @@
+name: Verify Android 0.3.0 release readiness
+on:
+  push:
+    branches: [verify/android-030-release-readiness-20261209]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: MusicOS1/kreyoh
+    steps:
+      - name: Compare published APK and candidate signing certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download android-beta-0.2.0 --pattern FACKTS-Music-0.2.0-beta.apk
+          echo '48f4bf377ea60b33cffd9ed3a2a7a8b8d87f8b64f8ce709314ba3f42a198aa13  FACKTS-Music-0.2.0-beta.apk' | sha256sum -c -
+          gh api repos/MusicOS1/kreyoh/actions/runs/48220975438 | jq -e '.conclusion=="success" and .head_sha=="88ded5b13d10659e21a10fea593c2121938c982a"' >/dev/null
+          gh api repos/MusicOS1/kreyoh/actions/artifacts/16264491615/zip > candidate.zip
+          echo 'dc0e09535e9676d934fb446669778945aaf59bd0c135fc5b44148b68b385f159  candidate.zip' | sha256sum -c -
+          unzip -p candidate.zip app-debug.apk > candidate.apk
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          AAPT="$SDK_ROOT/build-tools/35.0.0/aapt"
+          "$SIGNER" verify --verbose --print-certs FACKTS-Music-0.2.0-beta.apk > old-cert.txt
+          "$SIGNER" verify --verbose --print-certs candidate.apk > new-cert.txt
+          "$AAPT" dump badging FACKTS-Music-0.2.0-beta.apk | grep '^package:'
+          "$AAPT" dump badging candidate.apk | grep '^package:'
+          OLD=$(grep -F 'Signer #1 certificate SHA-256 digest:' old-cert.txt)
+          NEW=$(grep -F 'Signer #1 certificate SHA-256 digest:' new-cert.txt)
+          echo "Published: $OLD"
+          echo "Candidate: $NEW"
+          if [[ "$OLD" != "$NEW" ]]; then
+            echo "::error::Signing certificates differ. Existing installations cannot receive an in-place update."
+            exit 1
+          fi
+          echo "Signing certificate matches; physical-device and Firebase verification remain required."
