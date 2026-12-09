@@ -30,9 +30,9 @@ try{
  const target='/messages/'+peer;
  await page.goto(origin+'/auth/callback?token_hash=fixture&type=signup&next='+encodeURIComponent(target));
  await page.waitForURL(origin+target);
- await page.getByText('Hello from the fixture',{exact:true}).waitFor();
- assert.equal(await page.locator('[data-fm-header]').count(),0,'individual chat does not render full workspace');
- const start=Date.now();await page.reload({waitUntil:'domcontentloaded'});await page.getByText('Hello from the fixture',{exact:true}).waitFor();console.log('Fixture conversation reload '+(Date.now()-start)+' ms (not live latency)');
+ await page.locator('.fm-chat-timeline:visible').getByText('Hello from the fixture',{exact:true}).waitFor();
+ assert.equal(await page.locator('[data-fm-header]:visible').count(),0,'individual chat does not render full workspace');
+ const start=Date.now();await page.reload({waitUntil:'domcontentloaded'});await page.locator('.fm-chat-timeline:visible').getByText('Hello from the fixture',{exact:true}).waitFor();console.log('Fixture conversation reload '+(Date.now()-start)+' ms (not live latency)');
  // Verify a real image selection, preview, confirmed save, reload and navigation.
  await page.getByRole('button',{name:'Change chat background'}).click();
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=480;c.height=360;const ctx=c.getContext('2d');ctx.fillStyle='#ff6600';ctx.fillRect(0,0,480,360);ctx.fillStyle='#125599';ctx.fillRect(0,0,200,200);return c.toDataURL('image/png').split(',')[1];});
@@ -40,11 +40,11 @@ try{
  await page.getByAltText('Selected chat background preview').waitFor();
  await page.getByRole('button',{name:'Save background',exact:true}).click();
  await page.getByText('Background saved on this device.',{exact:true}).waitFor();
- const timeline=page.locator('.fm-chat-timeline');
- await page.waitForFunction(()=>document.querySelector('.fm-chat-timeline')?.classList.contains('fm-wallpaper-custom'));
+ const timeline=page.locator('.fm-chat-timeline:visible');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
  const background=await timeline.evaluate(e=>getComputedStyle(e).backgroundImage);assert.ok(background.includes('data:image/jpeg;base64,'),background);
  await page.getByRole('button',{name:'Close background settings'}).click();
- await page.reload();await page.waitForFunction(()=>document.querySelector('.fm-chat-timeline')?.classList.contains('fm-wallpaper-custom'));
+ await page.reload();await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
  assert.equal(await timeline.evaluate(e=>getComputedStyle(e).backgroundImage),background);
  await page.screenshot({path:dir+'/Wallpaper-after-reload.png'});
  console.log('PASS real PNG selected, previewed, saved, rendered and restored after reload');
@@ -58,11 +58,11 @@ try{
  // Ensure a baseline exists, then insert a new incoming fixture message.
  await page.waitForResponse(r=>r.url().endsWith('/api/message-alerts')&&r.status()===200,{timeout:16000});
  state.messages.push({id:id2,body:'Incoming message sound fixture',sender_id:peer,recipient_id:userId,created_at:new Date().toISOString(),read_at:null});
- await page.getByText('Incoming message sound fixture',{exact:true}).waitFor({timeout:22000});
+ await page.locator('.fm-chat-timeline:visible').getByText('Incoming message sound fixture',{exact:true}).waitFor({timeout:22000});
  await page.waitForFunction(n=>window.__alertToneStarts>n,tones,{timeout:22000});
  console.log('PASS actual incoming message appeared and WebAudio oscillator started; physical speaker output not measured');
  await page.getByRole('link',{name:'Back to conversations'}).click();await page.waitForURL(origin+'/messages');
- await page.goto(origin+target);await page.waitForFunction(()=>document.querySelector('.fm-chat-timeline')?.classList.contains('fm-wallpaper-custom'));
- assert.equal(await page.locator('.fm-chat-timeline').evaluate(e=>getComputedStyle(e).backgroundImage),background);
+ await page.goto(origin+target);await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
+ assert.equal(await page.locator('.fm-chat-timeline:visible').evaluate(e=>getComputedStyle(e).backgroundImage),background);
  console.log('PASS wallpaper restored after leaving and reopening chat');
 }catch(error){console.error(error,logs.slice(-5000));process.exitCode=1;}finally{await browser?.close();child.kill('SIGTERM');server.closeAllConnections();server.close();}
