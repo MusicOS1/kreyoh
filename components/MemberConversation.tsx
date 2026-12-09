@@ -28,7 +28,7 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
   const saved=await saveChatAppearance(all?sharedKey:storageKey,next,all?viewerId:undefined);
   if(saved&&alive.current&&version===appearanceRevision.current)setAppearanceState(next);
   return saved;
- },[storageKey]);
+ },[storageKey,sharedKey,viewerId]);
  const appendSent=useCallback((message:ChatMessage)=>{
   revision.current++;
   setSnapshot(previous=>previous.messages.some(item=>item.id===message.id)?previous:{...previous,messages:[...previous.messages,message].slice(-100)});

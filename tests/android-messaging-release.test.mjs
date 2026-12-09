@@ -18,7 +18,7 @@ test('foreground alerts are private and do not overlap requests',()=>{
  assert.match(read('components/ecosystem/GlobalHeader.tsx'),/useMessageAlerts\(identity/);
 });
 test('versioned Android build and permanent certificate guard',()=>{
- assert.match(read('android/app/build.gradle'),/versionCode 3/);
+ assert.match(read('android/app/build.gradle'),/versionCode 4/);
  assert.match(read('android/app/src/main/java/ke/co/facktsafrica/music/PlatformActivity.java'),/FacktsMusicAndroid\/" \+ BuildConfig.VERSION_CODE/);
  const workflow=read('.github/workflows/android-permanent-signing.yml');
  assert.match(workflow,/environment: android-release/);
@@ -26,3 +26,8 @@ test('versioned Android build and permanent certificate guard',()=>{
  assert.match(workflow,/apksigner" verify/);
  assert.match(read('components/AndroidUpdateProvider.tsx'),/one-time reinstall/);
 });
+
+test('native push delivery is not disabled in foreground and release requires FCM config',()=>{
+ const native=read('android/app/src/main/java/ke/co/facktsafrica/music/MusicMessagingService.java');assert.doesNotMatch(native,/if\s*\(PushRegistration.foreground\)\s*return/);assert.match(native,/ACTION_CHANNEL_NOTIFICATION_SETTINGS/);assert.match(read('android/app/src/main/AndroidManifest.xml'),/POST_NOTIFICATIONS/);assert.match(read('.github/workflows/android-permanent-signing.yml'),/FACKTS_ANDROID_GOOGLE_SERVICES_JSON_B64/);assert.match(read('android/app/build.gradle'),/requireFacktsPush/);
+});
+test('one shared wallpaper and user-facing notification controls',()=>{assert.match(read('lib/chatAppearanceStorage.ts'),/sharedWallpaperKey/);assert.match(read('components/ChatAppearanceControl.tsx'),/Apply to all conversations/);assert.match(read('components/useMessageAlerts.ts'),/Enable desktop notifications/);assert.doesNotMatch(read('components/useMessageAlerts.ts'),/Enable \/ test notification sound/);});

@@ -39,7 +39,7 @@ try{
  await page.getByLabel('Upload a chat background photo').setInputFiles({name:'test-background.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await page.getByAltText('Selected chat background preview').waitFor();
  await page.getByRole('button',{name:'Save background',exact:true}).click();
- await page.getByText('Background saved on this device.',{exact:true}).waitFor();
+ await page.getByText('Background saved for all conversations.',{exact:true}).waitFor();
  const timeline=page.locator('.fm-chat-timeline:visible');
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
  const background=await timeline.evaluate(e=>getComputedStyle(e).backgroundImage);assert.ok(background.includes('data:image/jpeg;base64,'),background);
@@ -51,8 +51,8 @@ try{
  // Verify the actual alerts API with authenticated cookies; then test sound and an incoming message.
  const alert=await page.request.get(origin+'/api/message-alerts');assert.equal(alert.status(),200);assert.equal((await alert.json()).viewerId,userId);
  await page.locator('summary[aria-label="Conversation options"]').click();
- await page.getByRole('button',{name:'Enable / test notification sound'}).click();
- await page.getByText('Test sound played. Sounds are enabled while FACKTS Music is open.',{exact:true}).waitFor();
+ await page.getByLabel('Notification sound',{exact:true}).selectOption('chime');
+ await page.getByText('Notification sound saved.',{exact:true}).waitFor();
  const tones=await page.evaluate(()=>window.__alertToneStarts);assert.ok(tones>=1);
  await page.locator('summary[aria-label="Conversation options"]').click();
  // Ensure a baseline exists, then insert a new incoming fixture message.
@@ -60,9 +60,15 @@ try{
  state.messages.push({id:id2,body:'Incoming message sound fixture',sender_id:peer,recipient_id:userId,created_at:new Date().toISOString(),read_at:null});
  await page.locator('.fm-chat-timeline:visible').getByText('Incoming message sound fixture',{exact:true}).waitFor({timeout:22000});
  await page.waitForFunction(n=>window.__alertToneStarts>n,tones,{timeout:22000});
+ await page.locator('.fm-message-popup:visible').getByText('New message',{exact:true}).waitFor();
+ assert.equal(await page.locator('.fm-message-popup:visible a').getAttribute('href'),target);
  console.log('PASS actual incoming message appeared and WebAudio oscillator started; physical speaker output not measured');
  await page.getByRole('link',{name:'Back to conversations'}).click();await page.waitForURL(origin+'/messages');
  await page.goto(origin+target);await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
  assert.equal(await page.locator('.fm-chat-timeline:visible').evaluate(e=>getComputedStyle(e).backgroundImage),background);
  console.log('PASS wallpaper restored after leaving and reopening chat');
+ await page.goto(origin+'/messages/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fm-chat-timeline')).some(e=>e.getBoundingClientRect().width>0&&e.classList.contains('fm-wallpaper-custom')));
+ assert.equal(await page.locator('.fm-chat-timeline:visible').evaluate(e=>getComputedStyle(e).backgroundImage),background);
+ console.log('PASS shared wallpaper rendered in a different conversation');
 }catch(error){console.error(error,logs.slice(-5000));process.exitCode=1;}finally{await browser?.close();child.kill('SIGTERM');server.closeAllConnections();server.close();}

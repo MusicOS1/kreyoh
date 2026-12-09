@@ -21,7 +21,7 @@ jobs:
           cache-disabled: true
       - name: Configure optional Firebase client
         env:
-          FIREBASE_CLIENT: ${{ secrets.FACKTS_ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+          FIREBASE_CLIENT: ${{ secrets.FACKTS_ANDROID_PREVIEW_GOOGLE_SERVICES_JSON_B64 }}
         run: |
           if [ -n "$FIREBASE_CLIENT" ]; then
             printf '%s' "$FIREBASE_CLIENT" | base64 -d > android/app/google-services.json
@@ -30,7 +30,17 @@ jobs:
           fi
       - name: Build and lint
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        env:
+          PREVIEW_ORIGIN: ${{ vars.FACKTS_ANDROID_PREVIEW_ORIGIN }}
+        run: |
+          set -euo pipefail
+          if [ -f app/google-services.json ]; then
+            : "${PREVIEW_ORIGIN:?Configure the isolated preview origin first}"
+            [[ "$PREVIEW_ORIGIN" == https://kreyoh-*.vercel.app ]] || exit 1
+          else
+            PREVIEW_ORIGIN=https://kreyoh-compile-only.invalid.vercel.app
+          fi
+          gradle --no-daemon -PfacktsBaseUrl="$PREVIEW_ORIGIN" :app:assembleDebug :app:lintDebug
       - uses: actions/upload-artifact@v4
         with:
           name: fackts-music-0.4.0-messaging-preview
