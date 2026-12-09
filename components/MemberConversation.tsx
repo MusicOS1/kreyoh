@@ -51,10 +51,11 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
  useEffect(()=>{
   alive.current=true;
   const visible=()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh(true);};
-  if(!before)void refresh();
+  // Initial messages were already rendered by the server. Avoid a duplicate full query on mount.
+  const first=setTimeout(()=>{if(!before)void refresh();},1000);
   const timer=setInterval(()=>{if(!before&&document.visibilityState==='visible'&&navigator.onLine)void refresh();},15000);
   window.addEventListener('fm-new-message',visible);window.addEventListener('online',visible);document.addEventListener('visibilitychange',visible);
-  return()=>{alive.current=false;revision.current++;clearInterval(timer);window.removeEventListener('fm-new-message',visible);window.removeEventListener('online',visible);document.removeEventListener('visibilitychange',visible);};
+  return()=>{alive.current=false;revision.current++;clearTimeout(first);clearInterval(timer);window.removeEventListener('fm-new-message',visible);window.removeEventListener('online',visible);document.removeEventListener('visibilitychange',visible);};
  },[refresh,before]);
  return <Context.Provider value={{snapshot,refresh,appendSent,appearance,setAppearance}}>{children}{error&&<p role="status">{error} <button onClick={()=>void refresh()}>Retry</button></p>}</Context.Provider>;
 }

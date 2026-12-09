@@ -32,6 +32,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify Android launch update dialog
         run: node tests/browser/android-update.mjs
+      - name: Verify rendered chat, wallpaper persistence and foreground notification sound
+        run: node tests/browser/chat-device-acceptance.mjs
       - name: Verify selected project, catalogues, Finance and alignment
         run: node tests/browser/session3-recovery.mjs
         env:
@@ -63,6 +65,7 @@ jobs:
             /tmp/homepage-recovery/verified
             /tmp/shared-public-header
             /tmp/android-update-modal
+            /tmp/chat-device-acceptance
             /tmp/session3-recovery
             /tmp/session4-release
             /tmp/session3-usability/*.png

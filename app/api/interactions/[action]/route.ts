@@ -1,6 +1,7 @@
 import {updateSplitPlan,saveTrackCredit,saveExternalTrackCredit} from '../../../splits/actions';
 import {commentOnTrack,deleteTrackNote} from '../../../tracks/actions';
 import {getWorkspace} from '../../../../lib/workspace';
+import {getChatAccount} from '../../../../lib/chatAccount';
 import {uuidPattern} from '../../../../lib/community';
 import {conversationSnapshot} from '../../../../lib/conversationSnapshot';
 import {sendMessage,markConversationRead,blockMember} from '../../../messages/actions';
@@ -85,7 +86,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
         }
         case 'notificationRead': {
           if(input.id!==undefined&&(typeof input.id!=='string'||!uuidPattern.test(input.id)))throw new Error('Invalid notification');
-          const {supabase,user}=await getWorkspace();
+          const {supabase,user}=await getChatAccount();
           let query=supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id);
           query=input.id?query.eq('id',input.id):query.is('read_at',null);
           const {error}=await query;if(error)throw error;value={ok:true};break;

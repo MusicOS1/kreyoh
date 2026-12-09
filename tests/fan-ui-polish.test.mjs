@@ -28,7 +28,13 @@ test("private messaging retains identity, read states and permissions",()=>{
  const conversation=file("app/messages/[userId]/page.tsx");
  const composer=file("components/MemberConversation.tsx");
  const timeline=file("components/ChatTimeline.tsx");
- assert.match(file("lib/conversationSnapshot.ts"),/getWorkspace\(\)/);
+ assert.match(file("lib/conversationSnapshot.ts"),/getChatAccount\(\)/);
+ assert.match(file("lib/chatAccount.ts"),/await verifiedSession\(\)/);
+ assert.match(file("lib/chatAccount.ts"),/account_status/);
+ assert.doesNotMatch(file("lib/conversationSnapshot.ts"),/getWorkspace\(\)/);
+ assert.match(file("lib/conversationSnapshot.ts"),/profile_visibility !== 'public'/);
+ assert.match(file("lib/conversationSnapshot.ts"),/sender_id\.eq\.\$\{user.id\}/);
+ assert.match(file("lib/conversationSnapshot.ts"),/recipient_id\.eq\.\$\{user.id\}/);
  assert.match(file("lib/conversationSnapshot.ts"),/member_blocks/);
  assert.match(conversation,/ChatTimeline/);
  assert.match(composer,/backgroundInteraction/);

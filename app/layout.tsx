@@ -21,6 +21,7 @@ import "./form-control-alignment.css";
 import ClientDiagnosticReporter from "../components/ClientDiagnosticReporter";
 import SessionExperience from "../components/SessionExperience";
 import AndroidUpdateProvider from "../components/AndroidUpdateProvider";
+import {MessageAlertsProvider} from "../components/useMessageAlerts";
 import ListeningProvider from "../components/ListeningProvider";
 import PwaRegister from "../components/PwaRegister";
 import GlobalVideoPlayer from "../components/GlobalVideoPlayer";
@@ -52,7 +53,7 @@ export default function RootLayout({children}:Readonly<{children:React.ReactNode
     <body className="fm-v3-body">
       {process.env.NODE_ENV==='development'&&process.env.LOCAL_DEMO_DATA==='true'&&<aside style={{padding:'8px 16px',background:'#302719',color:'#d9bc8a',font:'12px system-ui',textAlign:'center'}} role="status">Local demo · synthetic records · no production data</aside>}
       <ClientDiagnosticReporter/>
-      <SessionExperience><AndroidUpdateProvider><ListeningProvider>{children}</ListeningProvider></AndroidUpdateProvider></SessionExperience>
+      <SessionExperience><MessageAlertsProvider><AndroidUpdateProvider><ListeningProvider>{children}</ListeningProvider></AndroidUpdateProvider></MessageAlertsProvider></SessionExperience>
       <GlobalVideoPlayer/>
       <PwaRegister/>
     </body>
