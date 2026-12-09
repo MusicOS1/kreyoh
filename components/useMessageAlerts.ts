@@ -23,7 +23,7 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
    const ctx=audio.current;if(!ctx||ctx.state!=='running')return false;
    const patterns={pulse:[740,990],chime:[660,880,1100],soft:[440,550]};
    const freqs=patterns[choice],gain=ctx.createGain(),now=ctx.currentTime,duration=freqs.length*.15+.08;
-   gain.gain.setValueAtTime(0.001,now);gain.gain.exponentialRampToValueAtTime(choice==='soft'?.10:.22,now+.02);gain.gain.exponentialRampToValueAtTime(.001,now+duration);gain.connect(ctx.destination);
+   gain.gain.setValueAtTime(0.001,now);gain.gain.exponentialRampToValueAtTime(choice==='soft' ? .10 : .22,now+.02);gain.gain.exponentialRampToValueAtTime(.001,now+duration);gain.connect(ctx.destination);
    const oscillator=ctx.createOscillator();oscillator.type='sine';freqs.forEach((f,i)=>oscillator.frequency.setValueAtTime(f,now+i*.15));oscillator.connect(gain);oscillator.start();oscillator.stop(now+duration+.02);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};return true;
   }catch{return false;}
  }
@@ -47,10 +47,10 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
   toneRef.current=readTone(viewerId);setTone(toneRef.current);
   let alive=true,inFlight=false,previous:Alerts|null=null;
   function present(item:Popup){
-   // Avoid duplicate alerts from two browser tabs; keep only event IDs, not private message bodies.
-   const seen='fm-alert-seen:'+viewerId+':'+item.id;
-   try{if(sessionStorage.getItem(seen))return;sessionStorage.setItem(seen,'1');}catch{}
-   if(document.visibilityState==='visible'){setPopup(item);if(popupTimer.current)clearTimeout(popupTimer.current);popupTimer.current=setTimeout(()=>setPopup(null),7000);}
+   // Keep only the most recent event per category in this browser tab.
+   const seen='fm-alert-seen:'+viewerId+':'+(item.path.startsWith('/messages')?'message':'notification');
+   try{if(sessionStorage.getItem(seen)===item.id)return;sessionStorage.setItem(seen,item.id);}catch{}
+   if(document.visibilityState==='visible'&&!nativePush()){setPopup(item);if(popupTimer.current)clearTimeout(popupTimer.current);popupTimer.current=setTimeout(()=>setPopup(null),7000);}
    if(!native()&&document.visibilityState!=='visible'&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
     try{const notice=new Notification(item.title,{body:item.body,tag:item.id,icon:'/branding/fackts-music-mark.webp'});notice.onclick=()=>{window.focus();location.assign(item.path);notice.close();};}catch{}
    }
@@ -81,7 +81,7 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
 export function useMessageAlerts(viewerId:string|undefined,initial:number){const {alerts}=useContext(Context);return alerts&&alerts.viewerId===viewerId?alerts.unread:initial;}
 export function NotificationSoundControl(){
  const {tone,chooseTone}=useContext(Context);const [status,setStatus]=useState(''),[android,setAndroid]=useState(false),[desktop,setDesktop]=useState(false);
- useEffect(()=>{setAndroid(native());setDesktop(!native()&&typeof Notification!=='undefined');},[]);
+ useEffect(()=>{setAndroid(nativePush());setDesktop(!native()&&typeof Notification!=='undefined');},[]);
  return createElement('div',{className:'fm-chat-sound'},
  createElement('strong',null,'Notification sounds'),
  android?createElement('a',{href:'/settings/notifications/android'},'Choose Android notification sound'):createElement('label',null,'Sound',createElement('select',{'aria-label':'Notification sound',value:tone,onChange:async(event:any)=>{const choice=event.target.value as Tone;setStatus(await chooseTone(choice)?'Notification sound saved.':'Sound selected. Check browser audio permissions and media volume.');}},...tones.map(t=>createElement('option',{key:t,value:t},labels[t])))),

@@ -11,3 +11,5 @@ local.properties
 *.keystore.b64
 signing.properties
 key.properties
+
+app/google-services.json

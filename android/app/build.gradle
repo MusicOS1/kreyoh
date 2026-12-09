@@ -1,4 +1,8 @@
 plugins { id 'com.android.application' }
+def hasFirebaseConfig = file('google-services.json').exists()
+if (hasFirebaseConfig) apply plugin: 'com.google.gms.google-services'
+if (providers.gradleProperty('requireFacktsPush').orElse('false').get() == 'true' && !hasFirebaseConfig) throw new GradleException('Firebase messaging configuration is required for a public release.')
+dependencies { implementation 'com.google.firebase:firebase-messaging:24.1.2' }
 
 def origin = providers.gradleProperty('facktsBaseUrl').orElse('https://music.facktsafrica.co.ke').get()
 def uri = new URI(origin)
@@ -12,8 +16,9 @@ android {
         applicationId 'ke.co.facktsafrica.music.app'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '0.3.0-beta'
+        versionCode 4
+        versionName '0.4.0-beta'
+        buildConfigField 'boolean', 'PUSH_CONFIGURED', hasFirebaseConfig.toString()
         buildConfigField 'String', 'BASE_URL', '"' + origin.replaceAll('/$', '') + '"'
     }
     buildFeatures { buildConfig true }
