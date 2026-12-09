@@ -3,7 +3,7 @@ import {createContext,useContext,useEffect,useRef,useState,useCallback,type Form
 import {backgroundInteraction} from '../lib/backgroundInteraction';
 import {loadChatAppearance,saveChatAppearance} from '../lib/chatAppearanceStorage';
 export type ChatMessage={id:string;body:string;sender_id:string;created_at:string;read_at:string|null};
-type Snapshot={messages:ChatMessage[];disabled:boolean;blocked:boolean};
+type Snapshot={messages:ChatMessage[];disabled:boolean;blocked:boolean;muted?:boolean};
 export type ChatWallpaper="studio"|"embers"|"midnight"|"graphite"|"custom";
 export type ChatAppearance={wallpaper:ChatWallpaper;image?:string};
 const WALLPAPERS:ChatWallpaper[]=["studio","embers","midnight","graphite","custom"];
@@ -41,7 +41,7 @@ export function ConversationProvider({other,viewerId,initial,before,children}:{o
     try{
      const next=await backgroundInteraction<Snapshot>('conversation',{other,before});
      if(alive.current&&current===revision.current){
-      setSnapshot(previous=>previous.disabled===next.disabled&&previous.blocked===next.blocked&&previous.messages.length===next.messages.length&&previous.messages.every((m,i)=>m.id===next.messages[i].id&&m.read_at===next.messages[i].read_at&&m.body===next.messages[i].body)?previous:next);
+      setSnapshot(previous=>previous.disabled===next.disabled&&previous.blocked===next.blocked&&previous.muted===next.muted&&previous.messages.length===next.messages.length&&previous.messages.every((m,i)=>m.id===next.messages[i].id&&m.read_at===next.messages[i].read_at&&m.body===next.messages[i].body)?previous:next);
       setError('');
      }
     }catch{if(alive.current&&current===revision.current)setError('Messages could not be refreshed. Reconnect to retry.');}
@@ -145,4 +145,13 @@ export function MemberBlock({other,blocked}:{other:string;blocked:boolean}){
  const context=useConversation();const current=context?.snapshot.blocked??blocked;
  const[pending,setPending]=useState(false),[notice,setNotice]=useState('');
  return <form className="fm-chat-block" onSubmit={async event=>{event.preventDefault();if(pending)return;setPending(true);const data=new FormData();data.set('recipient',other);data.set('operation',current?'unblock':'block');try{const result=await backgroundInteraction<{message:string}>('memberBlock',data);setNotice(result.message);await context?.refresh(true);}catch{setNotice('Could not change block settings. Try again.');}finally{setPending(false);}}}><button disabled={pending}>{current?'Unblock member':'Block member'}</button>{notice&&<p role="status">{notice}</p>}</form>;
+}
+
+export function ConversationMute({other}:{other:string}){
+ const context=useConversation();const [pending,setPending]=useState(false),[error,setError]=useState('');
+ return <div><button type="button" disabled={pending} onClick={async()=>{
+  setPending(true);setError('');
+  try{await backgroundInteraction('conversationMute',{other,muted:!context?.snapshot.muted});await context?.refresh(true);}
+  catch{setError('Could not change mute setting. Try again.');}finally{setPending(false);}
+ }}>{context?.snapshot.muted?'Unmute notifications':'Mute notifications'}</button>{error&&<small role="alert">{error}</small>}</div>;
 }

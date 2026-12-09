@@ -26,11 +26,14 @@ async function completeSignOut(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
+  const {data:claims}=await supabase.auth.getClaims();
+  const sessionId=claims?.claims?.session_id;
   if (user) {
     try {
       const admin = createAdminClient();
       const now = new Date().toISOString();
       await Promise.allSettled([
+        ...(typeof sessionId==='string'&&claims?.claims?.sub===user.id?[admin.from('android_push_devices').delete().eq('user_id',user.id).eq('session_id',sessionId)]:[]),
         admin.from("profiles").update({ last_logout_at: now }).eq("id", user.id),
         admin.from("auth_events").insert({
           user_id: user.id,

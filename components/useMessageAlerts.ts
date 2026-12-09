@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-type Alerts={viewerId:string;unread:number;messageId:string|null;notificationId:string|null};
+type Alerts={viewerId:string;unread:number;messageId:string|null;notificationId:string|null;messageMuted?:boolean};
 export function useMessageAlerts(viewerId:string|undefined,initial:number){
  const [alerts,setAlerts]=useState<Alerts|null>(null);
  const audio=useRef<AudioContext|null>(null);
@@ -25,7 +25,7 @@ export function useMessageAlerts(viewerId:string|undefined,initial:number){
     previous=next;
     setAlerts(old=>old?.viewerId===next.viewerId&&old.unread===next.unread&&old.messageId===next.messageId&&old.notificationId===next.notificationId?old:next);
     if(message)window.dispatchEvent(new Event('fm-new-message'));
-    if(message||notification)sound();
+    if((message&&!next.messageMuted)||notification)sound();
    }catch{}finally{inFlight=false;}
   };
   const refresh=()=>void poll();

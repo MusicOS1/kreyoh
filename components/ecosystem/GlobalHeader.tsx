@@ -1,5 +1,5 @@
 'use client';
-import {ANDROID_APK_URL} from "../../lib/androidDownload";
+import {ANDROID_APK_URL,ANDROID_PUBLISHED_VERSION} from "../../lib/androidDownload";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +31,8 @@ export default function GlobalHeader({
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
   const unread=useMessageAlerts(identity?.id,identity?.unread||0);
+  const [updateAvailable,setUpdateAvailable]=useState(false);
+  useEffect(()=>{const match=navigator.userAgent.match(/FacktsMusicAndroid\/(\d+)/i);const version=match?Number(match[1]):embeddedAndroid?2:0;setUpdateAvailable(version>0&&version<ANDROID_PUBLISHED_VERSION);},[embeddedAndroid]);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
@@ -126,6 +128,7 @@ export default function GlobalHeader({
         {identity && <Link prefetch={false} href="/fan?tab=My%20Library">Library</Link>}
       </nav>
       <div className={styles.actions}>
+        {updateAvailable&&<a className={styles.workspaceShortcut} href={ANDROID_APK_URL}>Update Android app</a>}
         {identity ? (
           <>
             {active === 'listener' && creatorWorkspace && (

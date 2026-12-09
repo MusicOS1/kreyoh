@@ -19,11 +19,12 @@ export async function conversationSnapshot(other: string, before?: string) {
   ]);
   if(error||profileError||releaseError||blockError||sharedError)throw new Error('Could not load conversation.');
   if(!profile)return null;
-  if(!messages?.length&&!shared?.length&&!release?.length&&profile.profile_visibility!=='public'){
+  if(!messages?.length&&!shared?.length&&!release?.length&&profile.profile_visibility !== 'public'){
     if(!before)return null;
     const {data:prior,error:priorError}=await admin.from('member_messages').select('id').or(participants).limit(1);
     if(priorError)throw new Error('Could not load conversation.');
     if(!prior?.length)return null;
   }
-  return { profile, viewerProfile, viewerId: user.id, messages: [...(messages || [])].reverse(), blocked: Boolean(blocks?.some(block => block.blocker_id === user.id)), disabled: Boolean(blocks?.length) || profile.account_status !== 'active' || !user.email_confirmed_at };
+  const {data:mute}=await admin.from('member_message_mutes').select('user_id').eq('user_id',user.id).eq('other_id',other).maybeSingle();
+  return { muted:Boolean(mute),profile, viewerProfile, viewerId: user.id, messages: [...(messages || [])].reverse(), blocked: Boolean(blocks?.some(block => block.blocker_id === user.id)), disabled: Boolean(blocks?.length) || profile.account_status !== 'active' || !user.email_confirmed_at };
 }

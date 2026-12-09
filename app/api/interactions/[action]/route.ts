@@ -81,7 +81,14 @@ export async function POST(request: Request, context: { params: Promise<{ action
           const snapshot=await conversationSnapshot(input.other,input.before);
           if(!snapshot) return Response.json({ok:false,error:'Conversation unavailable.'},{status:403,headers});
           if(!input.before&&snapshot.messages.some(message=>message.sender_id===input.other&&!message.read_at))await markConversationRead(input.other);
-          value={messages:snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked};break;
+          value={messages:snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked,muted:snapshot.muted};break;
+        }
+        case 'conversationMute': {
+          if(typeof input.other!=='string'||!uuidPattern.test(input.other)||typeof input.muted!=='boolean')throw new Error('Invalid conversation preference');
+          const {admin,user}=await getWorkspace();
+          if(input.other===user.id||!await conversationSnapshot(input.other))throw new Error('Conversation unavailable');
+          const {error}=input.muted?await admin.from('member_message_mutes').upsert({user_id:user.id,other_id:input.other},{onConflict:'user_id,other_id'}):await admin.from('member_message_mutes').delete().eq('user_id',user.id).eq('other_id',input.other);
+          if(error)throw error;value={ok:true};break;
         }
         case 'notificationRead': {
           if(input.id!==undefined&&(typeof input.id!=='string'||!uuidPattern.test(input.id)))throw new Error('Invalid notification');

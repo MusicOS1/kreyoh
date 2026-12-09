@@ -9,25 +9,25 @@ import {isFanProfile} from "../../../lib/fanProfile";
 import {getWorkspace} from "../../../lib/workspace";
 import {uuidPattern} from "../../../lib/community";
 import {creatorDisplayName} from "../../../lib/profileIdentity";
-import {ConversationProvider,ConversationAvailability,MessageComposer,ConversationRefresh,MemberBlock,MobileChatViewport} from "../../../components/MemberConversation";
+import {ConversationProvider,ConversationAvailability,MessageComposer,ConversationRefresh,MemberBlock,MobileChatViewport,ConversationMute} from "../../../components/MemberConversation";
 
 export default async function Conversation({params,searchParams}:{params:Promise<{userId:string}>;searchParams:Promise<{before?:string}>}){
  const other=(await params).userId;
  if(!uuidPattern.test(other))notFound();
  const before=(await searchParams).before;
  const snapshot=await conversationSnapshot(other,before);if(!snapshot)notFound();
- const {profile,viewerProfile,viewerId,blocked:ownBlock,disabled,messages:data}=snapshot;
+ const {profile,viewerProfile,viewerId,blocked:ownBlock,disabled,muted,messages:data}=snapshot;
  const messages=[...data].reverse();
  const name=creatorDisplayName(profile);
  const content=<main className="community-page member-community fm-chat-page">
-   <ConversationProvider key={other+(before||'')} other={other} viewerId={viewerId} initial={{messages:data,disabled,blocked:ownBlock}} before={before}><div className="fm-chat-stage">
+   <ConversationProvider key={other+(before||'')} other={other} viewerId={viewerId} initial={{messages:data,disabled,blocked:ownBlock,muted}} before={before}><div className="fm-chat-stage">
     <MobileChatViewport/>
     <div className="fm-chat-header">
      <Link href="/messages" className="fm-chat-back" aria-label="Back to conversations">←</Link>
      <span className="fm-chat-header-avatar" aria-hidden="true">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:name.charAt(0).toUpperCase()}</span>
      <div className="fm-chat-person"><h1>{name}</h1><p>Private messages on FACKTS Music</p></div>
      <ChatAppearanceControl/>
-     <details className="fm-chat-more"><summary aria-label="Conversation options">•••</summary><div className="fm-chat-more-panel"><MemberBlock other={other} blocked={ownBlock}/><Link href="/messages">All conversations</Link></div></details>
+     <details className="fm-chat-more"><summary aria-label="Conversation options">•••</summary><div className="fm-chat-more-panel"><ConversationMute other={other}/><MemberBlock other={other} blocked={ownBlock}/><Link href="/messages">All conversations</Link></div></details>
     </div>
     <ConversationAvailability/>
     {!before&&<ConversationRefresh other={other} latest={messages?.[0]?.id||""}/>}
