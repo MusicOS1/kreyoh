@@ -1,6 +1,9 @@
 'use client';
 import {createContext,useContext,useEffect,useRef,useState} from 'react';
 import {useMusicIdentity} from './SessionExperience';
+import {usePathname} from 'next/navigation';
+import {isPublicListeningPath,hasFacktsAndroidMarker} from '../lib/androidDownloadVisibility';
+import AndroidInstallPrompt from './AndroidInstallPrompt';
 import {detectAndroidVersion,fallbackAndroidRelease,parseAndroidRelease,shouldAnnounce,type AndroidRelease} from '../lib/androidRelease';
 import styles from './AndroidUpdateProvider.module.css';
 const Context=createContext<AndroidRelease>(fallbackAndroidRelease);
@@ -35,9 +38,12 @@ function UpdateDialog({release,later,installed}:{release:AndroidRelease;later:()
 export default function AndroidUpdateProvider({children}:{children:React.ReactNode}){
  const [release,setRelease]=useState(fallbackAndroidRelease),[installed,setInstalled]=useState<number|null>(null),[snooze,setSnooze]=useState(0),[sessionDismiss,setSessionDismiss]=useState(-1);
  const {identity,ready}=useMusicIdentity();
+ const pathname=usePathname();
+ const [markedApp,setMarkedApp]=useState(false);
+ const publicBrowser=isPublicListeningPath(pathname||"")&&!markedApp;
  const lastCheck=useRef(0),inFlight=useRef(false);
  useEffect(()=>{
-  let alive=true;const ua=navigator.userAgent;setInstalled(detectAndroidVersion(ua));
+  let alive=true;const ua=navigator.userAgent;setMarkedApp(hasFacktsAndroidMarker(ua));setInstalled(detectAndroidVersion(ua));
   // One small metadata request on launch, then refresh only on foreground/reconnect.
   const check=async()=>{
    if(inFlight.current||Date.now()-lastCheck.current<15*60*1000)return;
@@ -59,22 +65,22 @@ export default function AndroidUpdateProvider({children}:{children:React.ReactNo
   return()=>{alive=false;window.removeEventListener('online',check);document.removeEventListener('visibilitychange',visible);};
  },[]);
  useEffect(()=>{
-  if(!ready||!identity?.id||installed===null)return;
+  if(!ready||!identity?.id||installed===null||publicBrowser)return;
   const key='fm-apk-seen:'+identity.id+':'+installed;
   try{if(Date.now()-Number(localStorage.getItem(key)||0)<86400000)return;}catch{}
   let alive=true;
   void fetch('/api/android-update',{method:'POST',credentials:'same-origin',keepalive:true}).then(response=>{if(alive&&response.ok)try{localStorage.setItem(key,String(Date.now()));}catch{}}).catch(()=>{});
   return()=>{alive=false;};
- },[ready,identity?.id,installed]);
+ },[ready,identity?.id,installed,publicBrowser]);
  useEffect(()=>{
   if(release.mode!=='optional'||snooze<=Date.now())return;
   const timer=setTimeout(()=>setSnooze(0),Math.min(snooze-Date.now(),2147483647));
   return()=>clearTimeout(timer);
  },[snooze,release.mode]);
- const visible=shouldAnnounce(release,installed,release.mode==='required'?0:snooze,Date.now())&&(release.mode!=='required'||sessionDismiss!==release.revision);
+ const visible=!publicBrowser&&shouldAnnounce(release,installed,release.mode==='required'?0:snooze,Date.now())&&(release.mode!=='required'||sessionDismiss!==release.revision);
  function later(){
   if(release.mode==='required')setSessionDismiss(release.revision);
   else{const until=Date.now()+86400000;setSnooze(until);try{localStorage.setItem(snoozeKey(release),String(until));}catch{}}
  }
- return <Context.Provider value={release}>{children}{visible&&<UpdateDialog key={release.versionCode+':'+release.revision} release={release} later={later} installed={installed}/>}</Context.Provider>;
+ return <Context.Provider value={release}>{children}{publicBrowser&&<AndroidInstallPrompt release={release}/>}{visible&&<UpdateDialog key={release.versionCode+':'+release.revision} release={release} later={later} installed={installed}/>}</Context.Provider>;
 }

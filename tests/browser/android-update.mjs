@@ -33,6 +33,20 @@ try{
  for(const [ua,release] of [[currentUA,published],[oldUA,{...published,announce:false}],['Mozilla/5.0 (Linux; Android 13) Chrome/130.0.0.0 Mobile Safari/537.36',published]]){
   const p=await make(ua,release);await Promise.all([p.waitForResponse(r=>r.url().endsWith('/api/android-update')),p.goto(origin+'/about')]);await p.waitForTimeout(300);assert.equal(await p.getByRole('dialog',{name:published.title}).count(),0);await p.close();
  }
+ // Public song visitors get a non-modal install banner, including third-party WebViews.
+ for(const ua of [oldUA,'Mozilla/5.0 (Linux; Android 13) Chrome/130.0.0.0 Mobile Safari/537.36']){
+  const guest=await make(ua);await guest.goto(origin+'/billboard');
+  const banner=guest.getByRole('complementary',{name:'Get the FACKTS Music Android app'});await banner.waitFor();
+  assert.equal(await guest.getByRole('dialog',{name:published.title}).count(),0);
+  assert.equal(await banner.getByRole('link',{name:/Download/}).getAttribute('href'),published.downloadUrl);
+  await guest.evaluate(()=>document.body.classList.add('has-music-player'));await banner.waitFor({state:'hidden'});
+  await guest.evaluate(()=>document.body.classList.remove('has-music-player'));await banner.waitFor({state:'visible'});
+  await banner.getByRole('button',{name:'Dismiss Android app suggestion'}).click();await banner.waitFor({state:'detached'});
+  await guest.reload();await guest.waitForTimeout(300);assert.equal(await banner.count(),0);await guest.close();
+ }
+ for(const ua of [currentUA,'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1','Mozilla/5.0 (Windows NT 10.0) Chrome/130.0.0.0']){
+  const p=await make(ua);await p.goto(origin+'/billboard');await p.waitForTimeout(300);assert.equal(await p.getByRole('complementary',{name:'Get the FACKTS Music Android app'}).count(),0);await p.close();
+ }
  const required=await make(oldUA,{...published,mode:'required'});await required.goto(origin+'/privacy');const important=required.getByRole('dialog',{name:published.title});await important.waitFor();await important.getByRole('button',{name:/Continue temporarily/}).click();await important.waitFor({state:'detached'});await required.reload();await important.waitFor();await required.close();
  console.log('PASS centered Android launch modal; download link; 24-hour snooze; expired snooze; current version, browser, paused release; required reopen');
 }catch(error){console.error(error,logs.slice(-4000));process.exitCode=1;}finally{await browser?.close();child.kill('SIGTERM');server.closeAllConnections();server.close();}
