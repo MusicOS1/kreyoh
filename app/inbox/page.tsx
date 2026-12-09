@@ -12,7 +12,7 @@ export default async function InboxPage(){
   const [{count:unreadMessages},{data:incoming},{data:items=[]}]=await Promise.all([
     admin.from("member_messages").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).is("read_at",null),
     admin.from("member_messages").select("id,sender_id,body,created_at").eq("recipient_id",user.id).is("read_at",null).order("created_at",{ascending:false}).limit(50),
-    supabase.from("notifications").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100)
+    supabase.from("notifications").select("*").eq("user_id",user.id).neq("type","chat_message").order("created_at",{ascending:false}).limit(100)
   ]);
   const threads=Array.from(new Map([...(incoming||[])].reverse().map(message=>[message.sender_id,message])).values()).reverse();
   const {data:senders}=threads.length?await admin.from("profiles").select("id,stage_name,nickname,full_name").in("id",threads.map(message=>message.sender_id)):{data:[]};

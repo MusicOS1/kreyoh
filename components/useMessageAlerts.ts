@@ -2,13 +2,14 @@
 'use client';
 import {createContext,createElement,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {useMusicIdentity} from './SessionExperience';
-type Alerts={viewerId:string;unread:number;messageId:string|null;notificationId:string|null;messageSender?:string|null;messageUnread?:boolean;notificationTitle?:string|null;notificationUnread?:boolean};
+type Alerts={viewerId:string;unread:number;messageUnreadCount?:number;messageId:string|null;notificationId:string|null;messageSender?:string|null;messageUnread?:boolean;notificationTitle?:string|null;notificationUnread?:boolean};
 type Tone='pulse'|'chime'|'soft'|'silent';
 type Popup={id:string;title:string;body:string;path:string};
 const tones:Tone[]=['pulse','chime','soft','silent'];
 const labels:Record<Tone,string>={pulse:'FACKTS Pulse',chime:'Chime',soft:'Soft',silent:'Silent'};
 const native=()=>typeof navigator!=='undefined'&&/FacktsMusicAndroid\/\d+/.test(navigator.userAgent);
-const nativePush=()=>typeof navigator!=='undefined'&&/FacktsNativePush\/1/.test(navigator.userAgent);
+const nativePush=()=>typeof navigator!=='undefined'&&(/FacktsNativePush\/1/.test(navigator.userAgent)||Number(navigator.userAgent.match(/FacktsMusicAndroid\/(\d+)/)?.[1]||0)>=4);
+const desktopBrowser=()=>!native()&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const key=(id:string)=>'fm-notification-tone:'+id;
 const readTone=(id:string):Tone=>{try{const t=localStorage.getItem(key(id));return tones.includes(t as Tone)?t as Tone:'pulse';}catch{return 'pulse';}};
 const Context=createContext<{alerts:Alerts|null;tone:Tone;chooseTone:(tone:Tone)=>Promise<boolean>}>({alerts:null,tone:'pulse',chooseTone:async()=>false});
@@ -51,7 +52,7 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
    const seen='fm-alert-seen:'+viewerId+':'+(item.path.startsWith('/messages')?'message':'notification');
    try{if(sessionStorage.getItem(seen)===item.id)return;sessionStorage.setItem(seen,item.id);}catch{}
    if(document.visibilityState==='visible'&&!nativePush()){setPopup(item);if(popupTimer.current)clearTimeout(popupTimer.current);popupTimer.current=setTimeout(()=>setPopup(null),7000);}
-   if(!native()&&document.visibilityState!=='visible'&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+   if(desktopBrowser()&&document.visibilityState!=='visible'&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
     try{const notice=new Notification(item.title,{body:item.body,tag:item.id,icon:'/branding/fackts-music-mark.webp'});notice.onclick=()=>{window.focus();location.assign(item.path);notice.close();};}catch{}
    }
    // On the configured Android app the native channel delivers the chosen OS sound in both states.
@@ -59,21 +60,23 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
   }
   const poll=async()=>{
    if(!alive||inFlight||!navigator.onLine)return;
-   if(document.visibilityState!=='visible'&&(native()||typeof Notification==='undefined'||Notification.permission!=='granted'))return;
+   if(document.visibilityState!=='visible'&&(!desktopBrowser()||typeof Notification==='undefined'||Notification.permission!=='granted'))return;
    inFlight=true;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
    try{
     const response=await fetch('/api/message-alerts',{cache:'no-store',signal:controller.signal});if(!response.ok)return;
     const next:Alerts=await response.json();if(!alive||next.viewerId!==viewerId)return;
     const message=Boolean(previous&&next.messageId&&previous.messageId!==next.messageId),notification=Boolean(previous&&next.notificationId&&previous.notificationId!==next.notificationId);
+    const listChanged=!previous||message||previous.messageUnreadCount!==next.messageUnreadCount;
     previous=next;
-    setAlerts(old=>old?.viewerId===next.viewerId&&old.unread===next.unread&&old.messageId===next.messageId&&old.notificationId===next.notificationId?old:next);
+    if(listChanged)window.dispatchEvent(new Event('fm-message-list-change'));
+    setAlerts(old=>old?.viewerId===next.viewerId&&old.unread===next.unread&&old.messageUnreadCount===next.messageUnreadCount&&old.messageId===next.messageId&&old.notificationId===next.notificationId?old:next);
     if(message){window.dispatchEvent(new Event('fm-new-message'));if(next.messageId)present({id:next.messageId,title:'FACKTS Music',body:'New message',path:next.messageSender&&/^[0-9a-f-]{36}$/i.test(next.messageSender)?'/messages/'+next.messageSender:'/messages'});}
-    if(notification&&next.notificationId)present({id:next.notificationId,title:'FACKTS Music',body:next.notificationTitle||'New notification',path:'/inbox'});
+    if(notification&&next.notificationId&&next.notificationUnread)present({id:next.notificationId,title:'FACKTS Music',body:next.notificationTitle||'New notification',path:'/inbox'});
    }catch{}finally{clearTimeout(timeout);inFlight=false;}
   };
   const refresh=()=>void poll();
   window.addEventListener('fm-notification-read',refresh);window.addEventListener('fm-identity-refresh',refresh);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
-  void poll();const timer=setInterval(refresh,10000);
+  void poll();const timer=setInterval(refresh,5000);
   return()=>{alive=false;clearInterval(timer);if(popupTimer.current)clearTimeout(popupTimer.current);window.removeEventListener('fm-notification-read',refresh);window.removeEventListener('fm-identity-refresh',refresh);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh);};
  },[viewerId]);
  return createElement(Context.Provider,{value:{alerts,tone,chooseTone}},children,popup&&createElement('aside',{className:'fm-message-popup',role:'status'},createElement('a',{href:popup.path},createElement('strong',null,popup.title),createElement('span',null,popup.body),createElement('small',null,'Open notification →')),createElement('button',{type:'button','aria-label':'Dismiss notification',onClick:()=>setPopup(null)},'×')));
@@ -81,7 +84,7 @@ export function MessageAlertsProvider({children}:{children:ReactNode}){
 export function useMessageAlerts(viewerId:string|undefined,initial:number){const {alerts}=useContext(Context);return alerts&&alerts.viewerId===viewerId?alerts.unread:initial;}
 export function NotificationSoundControl(){
  const {tone,chooseTone}=useContext(Context);const [status,setStatus]=useState(''),[android,setAndroid]=useState(false),[desktop,setDesktop]=useState(false);
- useEffect(()=>{setAndroid(nativePush());setDesktop(!native()&&typeof Notification!=='undefined');},[]);
+ useEffect(()=>{setAndroid(nativePush());setDesktop(desktopBrowser()&&typeof Notification!=='undefined');},[]);
  return createElement('div',{className:'fm-chat-sound'},
  createElement('strong',null,'Notification sounds'),
  android?createElement('a',{href:'/settings/notifications/android'},'Choose Android notification sound'):createElement('label',null,'Sound',createElement('select',{'aria-label':'Notification sound',value:tone,onChange:async(event:any)=>{const choice=event.target.value as Tone;setStatus(await chooseTone(choice)?'Notification sound saved.':'Sound selected. Check browser audio permissions and media volume.');}},...tones.map(t=>createElement('option',{key:t,value:t},labels[t])))),
