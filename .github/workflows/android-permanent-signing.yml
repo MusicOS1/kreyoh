@@ -1,0 +1,85 @@
+name: FACKTS Music permanent release signing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unsigned:
+    if: github.ref == 'refs/heads/main' && github.repository == 'MusicOS1/kreyoh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build unsigned APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleRelease :app:lintRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-android-${{ github.sha }}
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+  sign:
+    if: github.ref == 'refs/heads/main' && github.repository == 'MusicOS1/kreyoh'
+    needs: unsigned
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-android-${{ github.sha }}
+          path: input
+      - name: Sign in isolated job and verify permanent certificate
+        shell: bash
+        env:
+          FACKTS_KEYSTORE_B64: ${{ secrets.FACKTS_ANDROID_KEYSTORE_B64 }}
+          FACKTS_STORE_PASSWORD: ${{ secrets.FACKTS_ANDROID_STORE_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.FACKTS_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${FACKTS_KEYSTORE_B64:?Protected release keystore missing}"
+          : "${FACKTS_STORE_PASSWORD:?Protected release password missing}"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-fA-F]{64}$ ]] || { echo 'Permanent certificate fingerprint missing or invalid'; exit 1; }
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s' "$FACKTS_KEYSTORE_B64" | base64 --decode > "$tmp/release.p12"
+          unset FACKTS_KEYSTORE_B64
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools="$SDK_ROOT/build-tools/35.0.0"
+          test -x "$tools/apksigner"
+          test -x "$tools/zipalign"
+          test -x "$tools/aapt"
+          "$tools/aapt" dump badging input/app-release-unsigned.apk > "$tmp/badging.txt"
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$tmp/badging.txt")
+          version=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/badging.txt")
+          test "$package" = ke.co.facktsafrica.music.app
+          [[ "$version" =~ ^[0-9]+$ ]] && (( version >= 3 )) || { echo 'Version must be at least 3; never republish legacy v0.2.0.'; exit 1; }
+          mkdir -p output
+          "$tools/zipalign" -P 16 -f 4 input/app-release-unsigned.apk "$tmp/aligned.apk"
+          "$tools/apksigner" sign --ks "$tmp/release.p12" --ks-type PKCS12 --ks-key-alias fackts-music --ks-pass env:FACKTS_STORE_PASSWORD --key-pass env:FACKTS_STORE_PASSWORD --out output/FACKTS-Music-signed.apk "$tmp/aligned.apk"
+          unset FACKTS_STORE_PASSWORD
+          "$tools/apksigner" verify --verbose --print-certs output/FACKTS-Music-signed.apk > "$tmp/certificate.txt"
+          actual=$(awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/{print tolower($2)}' "$tmp/certificate.txt")
+          test "$actual" = "${EXPECTED_CERT,,}" || { echo 'Signing fingerprint mismatch; artifact rejected.'; exit 1; }
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$tmp/certificate.txt")" = 1
+          printf '%s\n' "$actual" > output/SIGNING-CERT-SHA256.txt
+          (cd output && sha256sum FACKTS-Music-signed.apk > SHA256SUMS.txt)
+          printf 'Verified package: %s, version code: %s, certificate: %s\n' "$package" "$version" "$actual"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fackts-music-signed-candidate-${{ github.sha }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
