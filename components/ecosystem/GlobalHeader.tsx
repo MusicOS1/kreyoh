@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon, MenuIcon } from '../Icons';
+import {useMessageAlerts} from '../useMessageAlerts';
 import { FacktsMusicLogo } from '../Branding';
 import { useMusicIdentity } from '../SessionExperience';
 import { switchWorkspace } from '../../app/workspaces/actions';
@@ -29,6 +30,7 @@ export default function GlobalHeader({
   const showAndroidDownload=useAndroidDownloadVisibility(),embeddedAndroid=useEmbeddedAndroid();
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
+  const unread=useMessageAlerts(identity?.id,identity?.unread||0);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
@@ -135,11 +137,11 @@ export default function GlobalHeader({
               prefetch={false}
               href="/inbox"
               className={styles.inbox}
-              aria-label={`Notifications${identity.unread ? `: ${identity.unread} unread` : ''}`}
+              aria-label={`Notifications${unread ? `: ${unread} unread` : ''}`}
             >
               <BellIcon size={18} />
-              {identity.unread > 0 && (
-                <span>{Math.min(identity.unread, 99)}</span>
+              {unread > 0 && (
+                <span>{Math.min(unread, 99)}</span>
               )}
             </Link>
             <div className={styles.account} ref={root}>
