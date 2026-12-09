@@ -4,7 +4,19 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {mockSupabase,userId} from '../helpers/mock-supabase.mjs';
 const peer='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',id1='77777777-7777-4777-8777-777777777771',id2='77777777-7777-4777-8777-777777777772';
+const projectNotificationId='88888888-8888-4888-8888-888888888881';
+const notifications=[{id:projectNotificationId,user_id:userId,type:'project_updated',title:'Project update',created_at:'2026-12-08T00:00:00Z',read_at:null}];
 const {server,state}=mockSupabase({handleRest:({req,res,url,send,state,table})=>{
+ if(table==='notifications'&&(req.method==='GET'||req.method==='HEAD')){
+  let rows=notifications.filter(row=>row.user_id===url.searchParams.get('user_id')?.slice(3));
+  if(url.searchParams.get('type')==='neq.chat_message')rows=rows.filter(row=>row.type!=='chat_message');
+  if(url.searchParams.get('read_at')==='is.null')rows=rows.filter(row=>!row.read_at);
+  rows.sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  if(req.headers.prefer?.includes('count=exact')||req.method==='HEAD')res.setHeader('Content-Range',rows.length?`0-${rows.length-1}/${rows.length}`:'*/0');
+  if(req.method==='HEAD'){send(200);return true;}
+  if(url.searchParams.has('limit'))rows=rows.slice(0,Number(url.searchParams.get('limit')));
+  send(200,req.headers.accept?.includes('application/vnd.pgrst.object+json')?rows[0]||null:rows);return true;
+ }
  if(table!=='member_messages'||req.method!=='GET'&&req.method!=='HEAD')return false;
  let rows=[...state.messages];
  for(const field of ['sender_id','recipient_id']){const filter=url.searchParams.get(field);if(filter?.startsWith('eq.'))rows=rows.filter(r=>r[field]===filter.slice(3));}
@@ -59,10 +71,16 @@ try{
  // Ensure a baseline exists, then insert a new incoming fixture message.
  await page.waitForResponse(r=>r.url().endsWith('/api/message-alerts')&&r.status()===200,{timeout:16000});
  state.messages.push({id:id2,body:'Incoming message sound fixture',sender_id:peer,recipient_id:userId,created_at:new Date().toISOString(),read_at:null});
+ notifications.push({id:'88888888-8888-4888-8888-888888888882',user_id:userId,type:'chat_message',title:'New private message',entity_id:id2,created_at:new Date().toISOString(),read_at:null});
  await page.locator('.fm-chat-timeline:visible').getByText('Incoming message sound fixture',{exact:true}).waitFor({timeout:22000});
  await page.waitForFunction(n=>window.__alertToneStarts>n,tones,{timeout:22000});
  await page.locator('.fm-message-popup:visible').getByText('New message',{exact:true}).waitFor();
  assert.equal(await page.locator('.fm-message-popup:visible a').getAttribute('href'),target);
+ const singleAlert=await (await page.request.get(origin+'/api/message-alerts')).json();
+ assert.equal(singleAlert.notificationId,projectNotificationId,'duplicate chat record is not a second alert');
+ assert.equal(singleAlert.unread,singleAlert.messageUnreadCount+1,'the real project notification counts separately');
+ assert.equal(await page.evaluate(()=>window.__alertToneStarts),tones+1,'one sound for the message and its duplicate inbox row');
+ console.log('PASS duplicate chat inbox row suppressed; one sound, project notification preserved');
  console.log('PASS actual incoming message appeared and WebAudio oscillator started; physical speaker output not measured');
  await page.getByRole('link',{name:'Back to conversations'}).click();await page.waitForURL(origin+'/messages');
  // The list must update without a manual reload, count every incoming unread message
