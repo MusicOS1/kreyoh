@@ -80,7 +80,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
         case 'conversation': {
           const snapshot=await conversationSnapshot(input.other,input.before);
           if(!snapshot) return Response.json({ok:false,error:'Conversation unavailable.'},{status:403,headers});
-          if(!input.before)await markConversationRead(input.other);
+          if(!input.before&&snapshot.messages.some(message=>message.sender_id===input.other&&!message.read_at))await markConversationRead(input.other);
           value={messages:snapshot.messages,disabled:snapshot.disabled,blocked:snapshot.blocked};break;
         }
         case 'notificationRead': {

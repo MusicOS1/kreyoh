@@ -154,6 +154,7 @@ public final class PlatformActivity extends Activity {
     @SuppressWarnings("SetJavaScriptEnabled")
     private void configure(WebView view) {
         WebSettings settings = view.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString() + " FacktsMusicAndroid/" + BuildConfig.VERSION_CODE);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);

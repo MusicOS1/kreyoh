@@ -9,7 +9,7 @@ const snoozeKey=(release:AndroidRelease)=>'fm-apk-snooze:'+release.versionCode+'
 function readSnooze(release:AndroidRelease){
  try{const until=Number(localStorage.getItem(snoozeKey(release)))||0;return Number.isFinite(until)?until:0;}catch{return 0;}
 }
-function UpdateDialog({release,later}:{release:AndroidRelease;later:()=>void}){
+function UpdateDialog({release,later,installed}:{release:AndroidRelease;later:()=>void;installed:number|null}){
  const dialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{
   const node=dialog.current;if(!node)return;
@@ -28,7 +28,7 @@ function UpdateDialog({release,later}:{release:AndroidRelease;later:()=>void}){
   </div>
   {release.notes.trim()&&<div className={styles.notes}>{release.notes}</div>}
   <a className={styles.download} href={release.downloadUrl}>Download update · {(release.size/1000000).toFixed(1)} MB</a>
-  <p className={styles.help}>Install the downloaded APK. Keep Play Protect enabled. If Android cannot update your existing app, contact support before uninstalling.</p>
+  <p className={styles.help}>{installed===2&&release.versionCode>=3?'Moving from the original beta requires a one-time reinstall. Download the new APK first, ensure you know your sign-in details and save any local files you need. Your account and server-stored music remain; local settings and backgrounds may be lost. If you need help, contact support before uninstalling. Keep Play Protect enabled.':'Install the downloaded APK. Keep Play Protect enabled. If Android cannot update your existing app, contact support before uninstalling.'}</p>
   <button className={styles.later} type="button" onClick={later}>{release.mode==='required'?'Continue temporarily — update required':'Maybe later'}</button>
  </dialog>;
 }
@@ -76,5 +76,5 @@ export default function AndroidUpdateProvider({children}:{children:React.ReactNo
   if(release.mode==='required')setSessionDismiss(release.revision);
   else{const until=Date.now()+86400000;setSnooze(until);try{localStorage.setItem(snoozeKey(release),String(until));}catch{}}
  }
- return <Context.Provider value={release}>{children}{visible&&<UpdateDialog key={release.versionCode+':'+release.revision} release={release} later={later}/>}</Context.Provider>;
+ return <Context.Provider value={release}>{children}{visible&&<UpdateDialog key={release.versionCode+':'+release.revision} release={release} later={later} installed={installed}/>}</Context.Provider>;
 }

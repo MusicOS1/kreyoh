@@ -20,7 +20,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
  const messages=[...data].reverse();
  const name=creatorDisplayName(profile);
  const content=<main className="community-page member-community fm-chat-page">
-   <ConversationProvider key={other+(before||'')} other={other} initial={{messages:data,disabled,blocked:ownBlock}} before={before}><div className="fm-chat-stage">
+   <ConversationProvider key={other+(before||'')} other={other} viewerId={viewerId} initial={{messages:data,disabled,blocked:ownBlock}} before={before}><div className="fm-chat-stage">
     <MobileChatViewport/>
     <div className="fm-chat-header">
      <Link href="/messages" className="fm-chat-back" aria-label="Back to conversations">←</Link>
@@ -37,7 +37,7 @@ export default async function Conversation({params,searchParams}:{params:Promise
     </div>
     <ChatTimeline messages={data} viewerId={viewerId} otherName={name} avatarUrl={profile.avatar_url}/>
     <MessageComposer other={other} disabled={disabled}/>
-    <div className="fm-chat-footnote">Private conversation · New messages are checked every 10 seconds.</div>
+    <div className="fm-chat-footnote">Private conversation · Updates automatically while connected.</div>
    </div></ConversationProvider>
   </main>;
  const fan=isFanProfile(viewerProfile);

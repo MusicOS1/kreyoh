@@ -2,6 +2,7 @@
 import {useAndroidRelease} from "../AndroidUpdateProvider";
 import {detectAndroidVersion} from "../../lib/androidRelease";
 import Link from 'next/link';
+import {useMessageAlerts} from '../useMessageAlerts';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon, MenuIcon } from '../Icons';
@@ -30,6 +31,7 @@ export default function GlobalHeader({
   const showAndroidDownload=useAndroidDownloadVisibility(),embeddedAndroid=useEmbeddedAndroid();
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
+  const unread=useMessageAlerts(identity?.id,identity?.unread||0);
   const release=useAndroidRelease(),ANDROID_APK_URL=release.downloadUrl;
   const [updateAvailable,setUpdateAvailable]=useState(false);
   useEffect(()=>{const version=detectAndroidVersion(navigator.userAgent);setUpdateAvailable(version!==null&&version<release.versionCode);},[release.versionCode,embeddedAndroid]);
@@ -140,11 +142,11 @@ export default function GlobalHeader({
               prefetch={false}
               href="/inbox"
               className={styles.inbox}
-              aria-label={`Notifications${identity.unread ? `: ${identity.unread} unread` : ''}`}
+              aria-label={`Notifications${unread ? `: ${unread} unread` : ''}`}
             >
               <BellIcon size={18} />
-              {identity.unread > 0 && (
-                <span>{Math.min(identity.unread, 99)}</span>
+              {unread > 0 && (
+                <span>{Math.min(unread, 99)}</span>
               )}
             </Link>
             <div className={styles.account} ref={root}>
