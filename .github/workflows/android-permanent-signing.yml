@@ -1,6 +1,9 @@
 name: FACKTS Music permanent release signing
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/app/build.gradle', '.github/workflows/android-permanent-signing.yml']
 permissions:
   contents: read
 jobs:
@@ -66,16 +69,20 @@ jobs:
           version=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/badging.txt")
           test "$package" = ke.co.facktsafrica.music.app
           [[ "$version" =~ ^[0-9]+$ ]] && (( version >= 3 )) || { echo 'Version must be at least 3; never republish legacy v0.2.0.'; exit 1; }
+          version_name=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" "$tmp/badging.txt")
+          [[ "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]] || { echo 'Unexpected beta version name'; exit 1; }
+          APK="FACKTS-Music-$version_name.apk"
           mkdir -p output
           "$tools/zipalign" -P 16 -f 4 input/app-release-unsigned.apk "$tmp/aligned.apk"
-          "$tools/apksigner" sign --ks "$tmp/release.p12" --ks-type PKCS12 --ks-key-alias fackts-music --ks-pass env:FACKTS_STORE_PASSWORD --key-pass env:FACKTS_STORE_PASSWORD --out output/FACKTS-Music-signed.apk "$tmp/aligned.apk"
+          "$tools/apksigner" sign --ks "$tmp/release.p12" --ks-type PKCS12 --ks-key-alias fackts-music --ks-pass env:FACKTS_STORE_PASSWORD --key-pass env:FACKTS_STORE_PASSWORD --out output/"$APK" "$tmp/aligned.apk"
           unset FACKTS_STORE_PASSWORD
-          "$tools/apksigner" verify --verbose --print-certs output/FACKTS-Music-signed.apk > "$tmp/certificate.txt"
+          "$tools/apksigner" verify --verbose --print-certs output/"$APK" > "$tmp/certificate.txt"
           actual=$(awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/{print tolower($2)}' "$tmp/certificate.txt")
+          test "$actual" = 'b286cc79479904c953a6fdb0fac7dd47d6108e7b504e1491884ff114d4e20990' || { echo 'Company signing identity mismatch'; exit 1; }
           test "$actual" = "${EXPECTED_CERT,,}" || { echo 'Signing fingerprint mismatch; artifact rejected.'; exit 1; }
           test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$tmp/certificate.txt")" = 1
           printf '%s\n' "$actual" > output/SIGNING-CERT-SHA256.txt
-          (cd output && sha256sum FACKTS-Music-signed.apk > SHA256SUMS.txt)
+          (cd output && sha256sum "$APK" > SHA256SUMS.txt)
           printf 'Verified package: %s, version code: %s, certificate: %s\n' "$package" "$version" "$actual"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -20,7 +20,7 @@ export async function manageAndroidUpdate(_state:UpdateActionState,form:FormData
    const title=String(form.get('title')||'').trim(),notes=String(form.get('notes')||'').trim();
    const mode=form.get('mode')==='required'?'required':'optional';
    if(!Number.isInteger(versionCode)||versionCode<current.versionCode||(versionCode===current.versionCode&&versionName!==current.versionName))throw Error('Version code must be higher than the current release for a new APK.');
-   if(form.get('verified')!=='on')throw Error('Confirm the APK was signed and tested, including an update from the previous version.');
+   if(form.get('verified')!=='on')throw Error('Confirm the APK was signed and tested, including the safe migration from the previous version.');
    const asset=await verifyAndroidReleaseAsset(versionName);
    next={...asset,versionCode,versionName,title,notes,mode,revision:Date.now(),publishedAt:new Date().toISOString(),announce:true};
    if(!parseAndroidRelease(next))throw Error('Check the version, title and release notes.');
