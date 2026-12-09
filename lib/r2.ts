@@ -383,3 +383,18 @@ export async function finalizeSmallProductionRelay(key:string,size:number,mime:s
  if(body.length!==size)throw Error('Incomplete audio transfer.');
  await client.send(new PutObjectCommand({Bucket:config.bucket,Key:key,Body:body,ContentLength:size,ContentType:mime}),{abortSignal:signal});
 }
+
+// Public sharing only: callers must first verify a published release and its exact cover key.
+// Bound the input even if object metadata is incorrect. Never download recordings here.
+export async function readReleaseShareCover(key:string){
+ const config=readR2Config(),client=createR2Client(config,true),max=12*1024*1024,signal=AbortSignal.timeout(10000);
+ const object=await client.send(new GetObjectCommand({Bucket:config.bucket,Key:key}),{abortSignal:signal});
+ if(!object.Body)throw Error("Cover unavailable.");
+ const stream=object.Body as AsyncIterable<Uint8Array>&{destroy?:()=>void};
+ const mime=object.ContentType||"";
+ if(!["image/jpeg","image/png","image/webp"].includes(mime)||!object.ContentLength||object.ContentLength>max){stream.destroy?.();throw Error("Unsupported cover image.");}
+ let size=0;const chunks:Buffer[]=[];
+ try{for await(const chunk of stream){size+=chunk.byteLength;if(size>max)throw Error("Cover too large.");chunks.push(Buffer.from(chunk));}}finally{stream.destroy?.();}
+ if(size!==object.ContentLength)throw Error("Incomplete cover image.");
+ return Buffer.concat(chunks);
+}
