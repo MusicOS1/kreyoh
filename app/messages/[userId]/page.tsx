@@ -4,8 +4,6 @@ import {notFound} from "next/navigation";
 import ChatTimeline from "../../../components/ChatTimeline";
 import ChatAppearanceControl from "../../../components/ChatAppearanceControl";
 import {NotificationSoundControl} from "../../../components/useMessageAlerts";
-import {isFanProfile} from "../../../lib/fanProfile";
-import {getWorkspace} from "../../../lib/workspace";
 import {uuidPattern} from "../../../lib/community";
 import {creatorDisplayName} from "../../../lib/profileIdentity";
 import {ConversationProvider,ConversationAvailability,MessageComposer,ConversationRefresh,MemberBlock,MobileChatViewport} from "../../../components/MemberConversation";
