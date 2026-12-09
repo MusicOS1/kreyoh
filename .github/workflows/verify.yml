@@ -30,6 +30,8 @@ jobs:
 
       - name: Install Chromium for rendered homepage regression
         run: npx playwright install --with-deps chromium
+      - name: Verify Android launch update dialog
+        run: node tests/browser/android-update.mjs
       - name: Verify selected project, catalogues, Finance and alignment
         run: node tests/browser/session3-recovery.mjs
         env:
@@ -60,6 +62,7 @@ jobs:
           path: |
             /tmp/homepage-recovery/verified
             /tmp/shared-public-header
+            /tmp/android-update-modal
             /tmp/session3-recovery
             /tmp/session4-release
             /tmp/session3-usability/*.png

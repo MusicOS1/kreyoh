@@ -34,3 +34,11 @@ test('release publication verifies the GitHub asset and requires system permissi
  assert.match(read('lib/androidReleaseServer.ts'),/SHA256SUMS\.txt/);
  assert.match(read('app/admin/(control)/actions.ts'),/key==="android_release_announcement"/);
 });
+
+test('the update is an accessible centered modal with no unverified download',()=>{
+ const source=read('components/AndroidUpdateProvider.tsx'),css=read('components/AndroidUpdateProvider.module.css');
+ assert.match(source,/<dialog ref=\{dialog\}/);assert.match(source,/node\.showModal\(\)/);
+ assert.match(source,/aria-labelledby="fm-update-title"/);assert.match(source,/href=\{release.downloadUrl\}/);
+ assert.match(source,/setSnooze\(readSnooze\(next\)\)/);assert.match(source,/Date.now\(\)\+86400000/);
+ assert.match(css,/position:fixed;inset:0;margin:auto/);assert.match(css,/\.notice::backdrop/);
+});
