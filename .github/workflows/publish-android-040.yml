@@ -1,0 +1,46 @@
+name: Publish approved signed Android 0.4.0
+on:
+  push:
+    branches: ['release/android-0.4.0-publication']
+    paths: ['.github/workflows/publish-android-040.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-android-040
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'MusicOS1/kreyoh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: MusicOS1/kreyoh
+      RUN_ID: '48329749276'
+      SOURCE_SHA: '692bd63b2e29ec7d1401b294da4e51e315692a3b'
+    steps:
+      - name: Verify exact signed workflow and download approved artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" | jq -e --arg n "fackts-music-signed-candidate-$SOURCE_SHA" '.artifacts | any(.id == 16296854853 and .name == $n and .expired == false)' >/dev/null
+          gh run download "$RUN_ID" -n "fackts-music-signed-candidate-$SOURCE_SHA" -D release
+          cd release
+          test "$(cat SIGNING-CERT-SHA256.txt)" = b286cc79479904c953a6fdb0fac7dd47d6108e7b504e1491884ff114d4e20990
+          sha256sum -c SHA256SUMS.txt
+          tools="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs FACKTS-Music-0.4.0-beta.apk > certificate.txt
+          test "$(awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/{print tolower($2)}' certificate.txt)" = b286cc79479904c953a6fdb0fac7dd47d6108e7b504e1491884ff114d4e20990
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' certificate.txt)" = 1
+          "$tools/aapt" dump badging FACKTS-Music-0.4.0-beta.apk | grep -F "package: name='ke.co.facktsafrica.music.app' versionCode='4' versionName='0.4.0-beta'"
+      - name: Publish the verified existing APK, no rebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view android-beta-0.4.0 >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          gh release create android-beta-0.4.0 release/FACKTS-Music-0.4.0-beta.apk release/SHA256SUMS.txt release/SIGNING-CERT-SHA256.txt --target "$SOURCE_SHA" --title "FACKTS Music 0.4.0 beta" --notes "Android push notifications, notification sound settings, and shared conversation wallpaper. Users of the older 0.2.0 or earlier debug-signed APK need a one-time uninstall and reinstall; 0.3.0 permanent-signed users can update directly. Save any device-local preferences before uninstalling." --prerelease

@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "release/android-0.4.0-publication": false
+    }
+  }
+}
