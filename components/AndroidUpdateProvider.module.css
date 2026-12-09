@@ -1,0 +1,9 @@
+.notice{position:fixed;z-index:1200;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 28px));max-height:75dvh;overflow:auto;background:#151515;color:#fff;border:1px solid #444;border-radius:18px;padding:22px;box-sizing:border-box;box-shadow:0 14px 50px #0008;font-family:inherit}
+.kicker{font-size:11px;letter-spacing:.09em;color:#ff9c54;font-weight:700}
+.notice h2{font-size:24px;line-height:1.15;margin:12px 0 6px;color:#fff}
+.version{color:#ccc;margin:0 0 16px;font-size:14px}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;margin-bottom:18px}
+.download{display:block;padding:14px;text-align:center;font-weight:700;background:#ff6a00;color:#0b0b0b;border-radius:10px;text-decoration:none}
+.help{font-size:12px;color:#b5b5b5;line-height:1.5;margin:12px 0}
+.later{width:100%;min-height:44px;border:1px solid #606060;border-radius:10px;background:transparent;color:#fff;font:inherit;cursor:pointer}
+.download:focus-visible,.later:focus-visible{outline:2px solid white;outline-offset:3px}

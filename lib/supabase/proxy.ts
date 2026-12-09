@@ -28,6 +28,7 @@ const PUBLIC_ROUTES = [
   "/auth/recovery",
   "/auth/signout",
   "/api/session/status",
+  "/api/android-update",
   "/api/signup/name-availability",
   "/api/auth/recovery-telemetry",
   // Anonymous, untrusted endpoints: each route independently validates its

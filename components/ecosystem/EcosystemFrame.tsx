@@ -1,5 +1,5 @@
 'use client';
-import {ANDROID_APK_URL} from "../../lib/androidDownload";
+import {useAndroidRelease} from "../AndroidUpdateProvider";
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -56,6 +56,7 @@ export default function EcosystemFrame({
   };
   const listening = active === 'listener';
   const showAndroidDownload=useAndroidDownloadVisibility();
+  const {downloadUrl:ANDROID_APK_URL}=useAndroidRelease();
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
