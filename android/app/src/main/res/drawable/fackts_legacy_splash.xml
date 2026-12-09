@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/fackts_launch_background"/>
+    <item android:width="152dp" android:height="158dp" android:gravity="center" android:drawable="@drawable/fackts_music_foreground"/>
+</layer-list>

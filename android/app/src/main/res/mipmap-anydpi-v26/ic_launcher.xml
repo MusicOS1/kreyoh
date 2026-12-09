@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/fackts_launch_background"/>
+    <foreground android:drawable="@drawable/fackts_adaptive_foreground"/>
+</adaptive-icon>
