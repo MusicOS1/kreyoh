@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FacktsMusic.Starting" parent="Theme.FacktsMusic">
+        <item name="android:windowSplashScreenBackground">@color/fackts_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/fackts_splash_icon</item>
+        <item name="android:windowBackground">@color/fackts_launch_background</item>
+    </style>
+</resources>

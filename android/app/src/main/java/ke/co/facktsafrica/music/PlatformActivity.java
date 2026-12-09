@@ -23,6 +23,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 import android.view.Gravity;
@@ -34,6 +35,7 @@ public final class PlatformActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private ProgressBar progress;
+    private FrameLayout startupBrand;
     private ValueCallback<Uri[]> fileCallback;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -47,6 +49,7 @@ public final class PlatformActivity extends Activity {
             url.getUserInfo() == null;
     }
     @Override public void onCreate(Bundle state) {
+        setTheme(R.style.Theme_FacktsMusic);
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -60,6 +63,7 @@ public final class PlatformActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(BG);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        if (state == null) showStartupBrand();
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffff6a00));
         root.addView(progress, new FrameLayout.LayoutParams(-1, 4, Gravity.TOP));
@@ -80,7 +84,11 @@ public final class PlatformActivity extends Activity {
                 showingError = false;
                 if (push != null) push.onNavigation(url);
             }
+            @Override public void onPageCommitVisible(WebView view, String url) {
+                dismissStartupBrand();
+            }
             @Override public void onPageFinished(WebView view, String url) {
+                dismissStartupBrand();
                 progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 if (push != null) push.onNavigation(url);
@@ -160,6 +168,24 @@ public final class PlatformActivity extends Activity {
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.BASE_URL + "/");
         openPushIntent(getIntent());
     }
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void showStartupBrand() {
+        startupBrand = new FrameLayout(this);
+        startupBrand.setBackgroundColor(BG);
+        startupBrand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.fackts_music_foreground);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        startupBrand.addView(logo, new FrameLayout.LayoutParams(dp(152), dp(158), Gravity.CENTER));
+        root.addView(startupBrand, new FrameLayout.LayoutParams(-1, -1));
+        // Safety bound only: never delay a ready page, nor cover a slow/error state indefinitely.
+        startupBrand.postDelayed(this::dismissStartupBrand, 8000);
+    }
+    private void dismissStartupBrand() {
+        if (startupBrand == null) return;
+        root.removeView(startupBrand);
+        startupBrand = null;
+    }
     @SuppressWarnings("SetJavaScriptEnabled")
     private void configure(WebView view) {
         WebSettings settings = view.getSettings();
@@ -194,6 +220,7 @@ public final class PlatformActivity extends Activity {
         catch (ActivityNotFoundException e) { Toast.makeText(this, "No app available to open this link.", Toast.LENGTH_SHORT).show(); }
     }
     private void showError() {
+        dismissStartupBrand();
         if (showingError || isFinishing()) return;
         showingError = true; progress.setVisibility(View.GONE);
         new AlertDialog.Builder(this).setTitle("Connection problem")
