@@ -36,7 +36,7 @@ public final class MusicMessagingService extends FirebaseMessagingService {
         if(PushRegistration.foreground)return;
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
         NotificationManager manager=getSystemService(NotificationManager.class);
-        if(!manager.areNotificationsEnabled())return;
+        if(Build.VERSION.SDK_INT>=24&&!manager.areNotificationsEnabled())return;
         createChannel(this);
         Intent open=new Intent(this,PlatformActivity.class).putExtra("push_path",path).putExtra("push_recipient",user)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);

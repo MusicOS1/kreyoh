@@ -63,7 +63,7 @@ final class PushRegistration {
             }
             return;
         }
-        if (!activity.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+        if (Build.VERSION.SDK_INT>=24&&!activity.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
         if (inFlight || (cookie.equals(lastCookie) && System.currentTimeMillis()-lastSync<60000 && prefs.contains("user"))) return;
         if (FirebaseApp.getApps(activity).isEmpty()) return;
         inFlight=true;

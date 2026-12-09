@@ -26,10 +26,10 @@ async function completeSignOut(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
-  const {data:claims}=await supabase.auth.getClaims();
-  const sessionId=claims?.claims?.session_id;
   if (user) {
     try {
+      const {data:claims}=await supabase.auth.getClaims().catch(()=>({data:null}));
+      const sessionId=claims?.claims?.session_id;
       const admin = createAdminClient();
       const now = new Date().toISOString();
       await Promise.allSettled([

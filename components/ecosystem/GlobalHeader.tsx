@@ -1,5 +1,6 @@
 'use client';
-import {ANDROID_APK_URL,ANDROID_PUBLISHED_VERSION} from "../../lib/androidDownload";
+import {useAndroidRelease} from "../AndroidUpdateProvider";
+import {detectAndroidVersion} from "../../lib/androidRelease";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -31,8 +32,9 @@ export default function GlobalHeader({
   // A protected server-rendered page has already verified the user. A stale guest check must not erase it.
   const identity = initialIdentity ? (ready && live?.id === initialIdentity.id ? live : initialIdentity) : (ready ? live : null);
   const unread=useMessageAlerts(identity?.id,identity?.unread||0);
+  const release=useAndroidRelease(),ANDROID_APK_URL=release.downloadUrl;
   const [updateAvailable,setUpdateAvailable]=useState(false);
-  useEffect(()=>{const match=navigator.userAgent.match(/FacktsMusicAndroid\/(\d+)/i);const version=match?Number(match[1]):embeddedAndroid?2:0;setUpdateAvailable(version>0&&version<ANDROID_PUBLISHED_VERSION);},[embeddedAndroid]);
+  useEffect(()=>{const version=detectAndroidVersion(navigator.userAgent);setUpdateAvailable(version!==null&&version<release.versionCode);},[release.versionCode,embeddedAndroid]);
   const creatorWorkspace = identity?.workspaces.find(item => item.kind === 'artist') || identity?.workspaces.find(item => !['listener', 'admin'].includes(item.kind));
   const [open, setOpen] = useState(false),
     [resume, setResume] = useState('');
