@@ -1,5 +1,5 @@
 'use client';
-import {ANDROID_APK_URL} from "../lib/androidDownload";
+import {useAndroidRelease} from "./AndroidUpdateProvider";
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -30,6 +30,7 @@ export default function PublicNavigationClient({ identity: initialIdentity }: { 
   const { identity: live, ready } = useMusicIdentity();
   const identity = initialIdentity || (ready ? live : null);
   const showAndroidDownload=useAndroidDownloadVisibility();
+  const {downloadUrl:ANDROID_APK_URL}=useAndroidRelease();
   const [open, setOpen] = useState(false), [explore, setExplore] = useState(false);
   const root = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null), mobileTrigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();

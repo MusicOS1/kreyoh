@@ -1,3 +1,5 @@
+import {after} from 'next/server';
+import {sendAndroidPush} from './androidPush';
 export async function notifyUser(
   admin: any,
   input: {
@@ -10,7 +12,7 @@ export async function notifyUser(
     entityId?: string | null;
   },
 ) {
-  const { error } = await admin.from("notifications").insert({
+  const { data,error } = await admin.from("notifications").insert({
     user_id: input.userId,
     project_id: input.projectId || null,
     type: input.type,
@@ -18,8 +20,9 @@ export async function notifyUser(
     body: input.body || null,
     entity_type: input.entityType || null,
     entity_id: input.entityId || null,
-  });
+  }).select('id').single();
   if (error) throw new Error(error.message);
+  if(data?.id)after(()=>sendAndroidPush({recipient:input.userId,eventId:data.id}));
 }
 
 export async function notifyProjectMembers(
@@ -55,6 +58,7 @@ export async function notifyProjectMembers(
     }));
 
   if (!rows.length) return;
-  const { error: insertError } = await admin.from("notifications").insert(rows);
+  const { data:inserted,error: insertError } = await admin.from("notifications").insert(rows).select("id,user_id");
   if (insertError) throw new Error(insertError.message);
+  if(inserted?.length)after(async()=>{await Promise.allSettled(inserted.map((row:any)=>sendAndroidPush({recipient:row.user_id,eventId:row.id})));});
 }

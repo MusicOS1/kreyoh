@@ -1,20 +1,21 @@
 import NotificationReadButton from "../../components/NotificationReadButton";
+import NotificationOpenLink from "../../components/NotificationOpenLink";
 import Link from "next/link";
 import AppShell from "../../components/AppShell";
 import {getWorkspace} from "../../lib/workspace";
-import {markInboxItemRead,markInboxRead} from "./actions";
 
 import { notificationLink } from "../../lib/navigation";
 
 export default async function InboxPage(){
   const{supabase,user,admin}=await getWorkspace();
-  const{count:unreadMessages}=await admin.from("member_messages").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).is("read_at",null);
-
-  const{data:items=[]}=await supabase.from("notifications")
-    .select("*")
-    .eq("user_id",user.id)
-    .order("created_at",{ascending:false})
-    .limit(100);
+  const [{count:unreadMessages},{data:incoming},{data:items=[]}]=await Promise.all([
+    admin.from("member_messages").select("id",{count:"exact",head:true}).eq("recipient_id",user.id).is("read_at",null),
+    admin.from("member_messages").select("id,sender_id,body,created_at").eq("recipient_id",user.id).is("read_at",null).order("created_at",{ascending:false}).limit(50),
+    supabase.from("notifications").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100)
+  ]);
+  const threads=Array.from(new Map([...(incoming||[])].reverse().map(message=>[message.sender_id,message])).values()).reverse();
+  const {data:senders}=threads.length?await admin.from("profiles").select("id,stage_name,nickname,full_name").in("id",threads.map(message=>message.sender_id)):{data:[]};
+  const senderNames=new Map((senders||[]).map(person=>[person.id,person.stage_name||person.nickname||person.full_name||"Member"]));
 
   const unread=(items||[]).filter((item:any)=>!item.read_at).length;
 
@@ -41,17 +42,18 @@ export default async function InboxPage(){
         <article><span>Status</span><strong>{unread?"Needs attention":"Caught up"}</strong></article>
       </section>
 
+      {threads.length>0&&<section className="inbox-list" aria-label="Unread private messages"><h2>New private messages</h2>{threads.map(message=><Link key={message.sender_id} prefetch={false} href={`/messages/${message.sender_id}`} className="panel inbox-item unread"><div><h2>{senderNames.get(message.sender_id)||"Member"}</h2><p>{message.body}</p></div><span>Open chat →</span></Link>)}</section>}
       <section className="inbox-list">
         {!items?.length&&<div className="panel empty-state"><h2>Your Inbox is clear</h2><p>Project updates and actions requiring your attention will appear here.</p></div>}
-        {(items||[]).map((item:any)=><article className={`panel inbox-item ${item.read_at?"":"unread"}`} key={item.id}>
-          <div>
+        {(items||[]).map((item:any)=><article className={`panel inbox-item ${item.read_at?"":"unread"}`} key={item.id} id={`notification-${item.id}`}>
+          <NotificationOpenLink id={item.id} unread={!item.read_at} href={notificationLink(item)==="/home"?`/inbox#notification-${item.id}`:notificationLink(item)} className="inbox-notification-content">
             <div className="inbox-meta"><span>{String(item.type).replaceAll("_"," ")}</span>{item.audience_role&&<span>For {item.audience_role}</span>}<span>{item.importance||"normal"}</span></div>
             <h2>{item.title}</h2>
             {item.body&&<p>{item.body}</p>}
             <small>{new Date(item.created_at).toLocaleString("en-KE")}</small>
-          </div>
+          </NotificationOpenLink>
           <div className="inbox-actions">
-            <Link className="secondary-button-inline" href={notificationLink(item)}>Open →</Link>
+            <NotificationOpenLink id={item.id} unread={!item.read_at} className="secondary-button-inline" href={notificationLink(item)==="/home"?`/inbox#notification-${item.id}`:notificationLink(item)}>Open →</NotificationOpenLink>
             {!item.read_at&&<NotificationReadButton id={item.id}/>}
           </div>
         </article>)}
