@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function AndroidNotificationSettings(){return <main className="community-page fm-chat-page"><h1>Notification sounds</h1><p>In the FACKTS Music Android app, choose a notification sound in Android Settings → Apps → FACKTS Music → Notifications → Messages and updates. Allow notifications to receive alerts when FACKTS Music is closed.</p><Link href="/messages">Back to messages</Link></main>;}

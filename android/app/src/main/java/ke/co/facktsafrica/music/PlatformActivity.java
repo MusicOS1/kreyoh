@@ -38,6 +38,7 @@ public final class PlatformActivity extends Activity {
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private boolean showingError;
+    private PushRegistration push;
     private final Uri origin = Uri.parse(BuildConfig.BASE_URL);
     private boolean firstParty(Uri url) {
         return "https".equalsIgnoreCase(url.getScheme()) &&
@@ -64,6 +65,7 @@ public final class PlatformActivity extends Activity {
         root.addView(progress, new FrameLayout.LayoutParams(-1, 4, Gravity.TOP));
         setContentView(root);
         configure(web);
+        push = new PushRegistration(this);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
@@ -76,10 +78,16 @@ public final class PlatformActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
                 progress.setVisibility(View.VISIBLE);
                 showingError = false;
+                if (push != null) push.onNavigation(url);
             }
             @Override public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
+                if (push != null) push.onNavigation(url);
+            }
+            @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                if (firstParty(Uri.parse(url)) && "/settings/notifications/android".equals(Uri.parse(url).getPath())) { MusicMessagingService.openSoundSettings(PlatformActivity.this); view.goBack(); return; }
+                if (push != null) push.onNavigation(url);
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
                 if (req.isForMainFrame()) showError();
@@ -150,12 +158,13 @@ public final class PlatformActivity extends Activity {
             else Toast.makeText(this, "This download type is not supported yet.", Toast.LENGTH_SHORT).show();
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.BASE_URL + "/");
+        openPushIntent(getIntent());
     }
     @SuppressWarnings("SetJavaScriptEnabled")
     private void configure(WebView view) {
         WebSettings settings = view.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " FacktsMusicAndroid/" + BuildConfig.VERSION_CODE);
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " FacktsMusicAndroid/" + BuildConfig.VERSION_CODE + (BuildConfig.PUSH_CONFIGURED ? " FacktsNativePush/1" : ""));
         settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMediaPlaybackRequiresUserGesture(true);
@@ -170,6 +179,9 @@ public final class PlatformActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(false);
     }
     private boolean route(Uri url) {
+        if (firstParty(url) && "/settings/notifications/android".equals(url.getPath())) {
+            MusicMessagingService.openSoundSettings(this); return true;
+        }
         if (firstParty(url)) return false;
         external(url); return true;
     }
@@ -198,6 +210,10 @@ public final class PlatformActivity extends Activity {
     }
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == MusicMessagingService.SOUND_PICKER && result == RESULT_OK && data != null) {
+            Uri ringtone = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            getSharedPreferences(PushRegistration.PREFS, MODE_PRIVATE).edit().putString("legacy_sound", ringtone == null ? "silent" : ringtone.toString()).apply(); return;
+        }
         if (code == PICK_FILE && fileCallback != null) {
             ValueCallback<Uri[]> callback = fileCallback; fileCallback = null;
             callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));
@@ -209,9 +225,30 @@ public final class PlatformActivity extends Activity {
         else super.onBackPressed();
     }
     @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); web.saveState(state); }
-    @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
+    private void openPushIntent(Intent intent) {
+        if (intent == null || push == null) return;
+        String target = intent.getStringExtra("push_path");
+        String recipient = intent.getStringExtra("push_recipient");
+        if (PushRegistration.validPath(target) && push.matches(recipient)) {
+            web.loadUrl(BuildConfig.BASE_URL + target);
+            intent.removeExtra("push_path");
+        }
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent); setIntent(intent); openPushIntent(intent);
+    }
+    @Override protected void onResume() {
+        super.onResume(); PushRegistration.foreground = true;
+        if (push != null) push.onNavigation(web.getUrl());
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == PushRegistration.PERMISSION && push != null) push.onNavigation(web.getUrl());
+    }
+    @Override protected void onPause() { PushRegistration.foreground = false; CookieManager.getInstance().flush(); super.onPause(); }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
+        if (push != null) push.close();
         hideFullscreen(); root.removeView(web); web.destroy(); super.onDestroy();
     }
 }
