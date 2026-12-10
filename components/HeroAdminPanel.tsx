@@ -1,5 +1,5 @@
 "use client";
-import {useActionState,useState} from "react";
+import {useActionState,useState,useRef} from "react";
 import Link from "next/link";
 import AdminEditorialImageUpload from "./AdminEditorialImageUpload";
 import FeaturedArtistAdmin from "./FeaturedArtistAdmin";
@@ -14,14 +14,25 @@ const destination:Record<FanHeroArea,string>={
  "following":"/fan?tab=Following","recent":"/fan?tab=Recently%20played",
  "profile":"/fan/profile","inbox":"/messages"
 };
-function SingleHeroEditor({area,config,artwork}:{area:FanHeroArea;config:FanHeroConfig;artwork:Artwork[]}){
- const [state,action,pending]=useActionState(backgroundFormAction<{message:string;ok:boolean}>("hero",{message:"",ok:false}),{message:"",ok:false});
+type ImageDraft={image:string;releaseId:string};
+function SingleHeroEditor({area,config,artwork,onImageDraft,onWorking}:{area:FanHeroArea;config:FanHeroConfig;artwork:Artwork[];onImageDraft:(draft:ImageDraft)=>void;onWorking:(busy:boolean)=>void}){
+ const imageDraft=useRef<ImageDraft>({image:config.image,releaseId:config.releaseId});
+ const uploadInFlight=useRef(false);
+ const save=backgroundFormAction<{message:string;ok:boolean}>("hero",{message:"",ok:false});
+ const [state,action,pending]=useActionState(async(previous:{message:string;ok:boolean},form:FormData)=>{
+  if(uploadInFlight.current)return {message:"Finish uploading the picture before publishing.",ok:false};
+  form.set("image",imageDraft.current.image);form.set("releaseId",imageDraft.current.releaseId);
+  onWorking(true);try{return await save(previous,form);}finally{onWorking(false);}
+ },{message:"",ok:false});
  const [title,setTitle]=useState(config.title),[eyebrow,setEyebrow]=useState(config.eyebrow),
   [description,setDescription]=useState(config.description),[image,setImage]=useState(config.image),
   [releaseId,setReleaseId]=useState(config.releaseId),[layout,setLayout]=useState(config.layout),
   [ctaLabel,setCtaLabel]=useState(config.ctaLabel),[ctaHref,setCtaHref]=useState(config.ctaHref),
   [enabled,setEnabled]=useState(config.enabled);
  const [imageUploading,setImageUploading]=useState(false);
+ function updateImageDraft(next:ImageDraft){imageDraft.current=next;setImage(next.image);setReleaseId(next.releaseId);onImageDraft(next);}
+ function uploading(next:boolean){uploadInFlight.current=next;setImageUploading(next);onWorking(next);}
+ const missingArtwork=area==="artwork"&&enabled&&!image.trim()&&!releaseId;
  const selection=fanHeroAreas.find(item=>item.id===area)!;
  const artworkUrl=releaseId?"/api/releases/"+releaseId+"/media?kind=cover":image||"/branding/fackts-creative-community.jpg";
  return <form className="hero-admin-editor" action={action}>
@@ -39,16 +50,17 @@ function SingleHeroEditor({area,config,artwork}:{area:FanHeroArea;config:FanHero
       <option value="immersive">Immersive · full photography</option>
       <option value="spotlight">Spotlight · floating cover</option>
      </select></label>
-    <label>Use a published song cover <select name="releaseId" value={releaseId} onChange={e=>setReleaseId(e.target.value)}>
+    <label>Use a published song cover <select name="releaseId" value={releaseId} onChange={e=>updateImageDraft({...imageDraft.current,releaseId:e.target.value})}>
       <option value="">Use my image URL below</option>{artwork.filter(item=>item.has_cover).map(item=><option key={item.id} value={item.id}>{item.title} · {item.artist_name}</option>)}
      </select></label>
-    <label className="hero-admin-wide">Image URL (optional when a song is selected) <input name="image" value={image} maxLength={600} onChange={e=>setImage(e.target.value)} placeholder="https://… or upload below"/></label>
-    <div className="hero-admin-wide"><AdminEditorialImageUpload image={releaseId?"":image} onUploaded={url=>{setReleaseId("");setImage(url);}} onBusyChange={setImageUploading}/></div>
+    <label className="hero-admin-wide">Image URL (optional when a song is selected) <input name="image" value={image} maxLength={600} onChange={e=>updateImageDraft({...imageDraft.current,image:e.target.value})} placeholder="https://… or upload below"/></label>
+    <div className="hero-admin-wide"><AdminEditorialImageUpload image={releaseId?"":image} onUploaded={url=>updateImageDraft({image:url,releaseId:""})} onBusyChange={uploading}/></div>
     <label>Button label <input name="ctaLabel" value={ctaLabel} maxLength={45} onChange={e=>setCtaLabel(e.target.value)} placeholder="Explore music"/></label>
     <label>Button destination <input name="ctaHref" value={ctaHref} maxLength={250} onChange={e=>setCtaHref(e.target.value)} placeholder="/listen"/></label>
    </div>
    <p className="hero-admin-hint">Use the cover selector for artwork already on FACKTS. Upload a picture directly from your device or paste a secure image URL. Hero copy and layout can be changed here at any time.</p>
-   <div className="hero-admin-save"><button type="submit" disabled={pending||imageUploading}>{pending?"Saving…":enabled?"Publish hero":"Save without publishing"}</button>{state.message&&<span role="status" className={state.ok?"hero-admin-success":"hero-admin-error"}>{state.message}</span>}</div>
+   {missingArtwork&&<p role="alert" className="hero-admin-error">Choose a published song cover or upload an image before publishing Artwork of the Week.</p>}
+   <div className="hero-admin-save"><button type="submit" disabled={pending||imageUploading||missingArtwork}>{pending?"Saving…":enabled?"Publish hero":"Save without publishing"}</button>{state.message&&<span role="status" className={state.ok?"hero-admin-success":"hero-admin-error"}>{state.message}</span>}</div>
   </div>
   <aside className={"hero-admin-preview hero-preview-"+layout}>
     <span className="eyebrow">LIVE DESIGN PREVIEW</span>
@@ -65,10 +77,12 @@ function SingleHeroEditor({area,config,artwork}:{area:FanHeroArea;config:FanHero
 }
 export default function HeroAdminPanel({configs,artwork,artists,featuredArtistId}:{configs:Record<FanHeroArea,FanHeroConfig>;artwork:Artwork[];artists:MusicArtist[];featuredArtistId:string}){
  const [selected,setSelected]=useState<FanHeroArea>("for-you");
+ const [drafts,setDrafts]=useState<Partial<Record<FanHeroArea,ImageDraft>>>({});
+ const [working,setWorking]=useState(false);
  return <section className="hero-admin-panel">
    <header><span className="eyebrow">FACKTS MUSIC / EDITORIAL SYSTEM</span><h2>Hero studio</h2><p>Control every listening hero. Pick the actual artwork, edit the copy and CTA, and choose how the image blends into the layout. To publish a custom hero, enable “Publish custom hero” and save. Otherwise, the page keeps its automatic design.</p></header>
-   <div className="hero-admin-tabs" role="group" aria-label="Hero locations">{fanHeroAreas.map(item=><button type="button" key={item.id} aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>{item.label}{configs[item.id].enabled&&<span aria-label="Customised">●</span>}</button>)}</div>
+   <div className="hero-admin-tabs" role="group" aria-label="Hero locations">{fanHeroAreas.map(item=><button type="button" key={item.id} aria-pressed={selected===item.id} disabled={working} onClick={()=>setSelected(item.id)}>{item.label}{configs[item.id].enabled&&<span aria-label="Customised">●</span>}</button>)}</div>
    {selected==="for-you"&&<FeaturedArtistAdmin artists={artists} selectedArtistId={featuredArtistId} customForYouEnabled={configs["for-you"].enabled}/>}
-   <SingleHeroEditor key={selected} area={selected} config={configs[selected]} artwork={artwork}/>
+   <SingleHeroEditor key={selected} area={selected} config={{...configs[selected],...drafts[selected]}} artwork={artwork} onImageDraft={draft=>setDrafts(old=>({...old,[selected]:draft}))} onWorking={setWorking}/>
  </section>;
 }
