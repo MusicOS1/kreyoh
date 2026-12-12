@@ -23,6 +23,7 @@ export function createAdminClient() {
     supabaseUrl,
     serviceRoleKey,
     {
+      // Preview uses a publishable key. Preview-only RLS limits this header to the synthetic profile.
       ...(process.env.VERCEL_ENV==="preview" && supabaseUrl==="https://ainbrrwunprlntofvmob.supabase.co" && process.env.COVER_PREVIEW_ACCESS ? {global:{headers:{"x-cover-preview":process.env.COVER_PREVIEW_ACCESS}}} : {}),
       auth: {
         autoRefreshToken: false,

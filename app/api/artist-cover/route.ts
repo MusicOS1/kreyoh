@@ -30,7 +30,7 @@ export async function POST(request:Request){
  if(!uuidPattern.test(id)||!await canEditCover(user.id,id)||!await visible(id))return fail(403);
  if(Number(request.headers.get('content-length'))>4200000)return fail(413);
  const form=await request.formData().catch(()=>null);
- if(!form)return fail(400);
+ if(!form||!form.has('x')||!form.has('y'))return fail(400);
  const x=Number(form.get('x')),y=Number(form.get('y')),file=form.get('photo'),remove=form.get('remove')==='1';
  if(![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=100))return fail(400);
  const {data:previous,error}=await artistCover(id);

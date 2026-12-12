@@ -28,16 +28,21 @@ try{
  await shot(p,'empty');
  const click=name=>button(p,name).click();
  const photo=async file=>{await p.locator('input[type=file][accept*=jpeg]').first().setInputFiles('public/branding/'+file+'.jpg');await p.locator('img[src^="blob:"]').first().waitFor()};
- const save=async()=>{const result=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/api/artist-cover'));await click('Save cover');assert.equal((await result).status(),200);await button(p,'Edit cover').waitFor()};
+ let version='';
+ const save=async()=>{const result=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/api/artist-cover'));await click('Save cover');assert.equal((await result).status(),200);version=(await (await result).json()).version;await button(p,'Edit cover').waitFor()};
  await click('Edit cover');await photo('fackts-creator-red-wide');
  await p.getByLabel('Vertical',{exact:true}).press('ArrowRight');
  await shot(p,'edit');await save();
  const src=await loaded(p);await p.reload();assert.equal(await loaded(p),src);
  console.log('bytes',(await (await p.request.get(origin+src)).body()).length);
+ assert.equal(await image(p).evaluate(e=>e.style.objectPosition),'50% 51%');
  await shot(p,'owner');
+ await click('Edit cover');await p.getByLabel('Vertical',{exact:true}).press('ArrowLeft');await save();
+ await p.reload();assert.equal(await loaded(p),src);assert.equal(await image(p).evaluate(e=>e.style.objectPosition),'50% 50%');
  await click('Edit cover');await photo('fackts-creator-sky');await click('Cancel');assert.equal(await loaded(p),src);
  const post=(page,multipart={remove:'1'})=>page.request.post(endpoint,{headers:{'x-artist-cover':'1'},multipart});
- assert.equal((await post(p,{version:new URL(origin+src).searchParams.get('image'),photo:{name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')}})).status(),409);
+ assert.equal((await post(p,{x:'50',y:'50',version:new URL(origin+src).searchParams.get('image'),photo:{name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')}})).status(),409);
+ assert.equal((await post(p,{x:'50',y:'50',version,photo:{name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')}})).status(),415);
  await p.route('**/api/artist-cover?*',r=>r.request().method()==='POST'?r.fulfill({status:502}):r.continue());
  await click('Edit cover');await photo('fackts-creator-sky');await click('Save cover');await p.getByText(/Could not confirm/).waitFor();await p.reload();assert.equal(await loaded(p),src);await p.unrouteAll();
  for(const user of [null,'fan']){
@@ -54,5 +59,7 @@ try{
  }
  await click('Edit cover');await photo('fackts-creator-sky');await save();assert.notEqual(await loaded(p),src);
  await click('Edit cover');await click('Remove cover');await save();await p.reload();assert.equal(await image(p).count(),0);
+ assert.equal((await p.request.get(origin+src)).status(),404);
+ await p.context().clearCookies();await p.reload();assert.equal(await button(p,'Edit cover').count(),0);
  console.log('cover checks passed');
 }finally{await browser.close()}
