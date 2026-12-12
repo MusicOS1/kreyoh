@@ -5,6 +5,7 @@ import type {MusicArtist} from '../lib/musicArtistsTypes';
 import {creditedToArtist,releaseHasArtist} from '../lib/releaseArtistMatch';
 import type {FanHeroConfig,FanHeroArea} from '../lib/fanHeroConfig';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {useRouter} from "next/navigation";
 import Link from 'next/link';
 import {useListening} from './ListeningProvider';
 import {readPreference,writePreference} from '../lib/listeningState';
@@ -52,7 +53,8 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const publicArtistById=useMemo(()=>new Map(artistsDirectory.map(artist=>[artist.id,artist])),[artistsDirectory]);
  const publicArtistIds=new Set(publicArtistById.keys());
  const isVerifiedArtistRelease=(release:Release)=>{const artist=publicArtistById.get(release.attributed_artist_profile_id||release.artist_id);return Boolean(artist&&releaseHasArtist(release,artist.id,artist.name));};
- function openArtist(id:string){if(!publicArtistIds.has(id))return;setArtistFocusId(id);setTab('Artists');setQuery('');}
+ const router=useRouter();
+ function openArtist(id:string){if(publicArtistIds.has(id))router.push('/creators/'+encodeURIComponent(publicArtistById.get(id)?.slug||id));}
  const lists=library.filter(x=>x.kind==='playlist');
  const collections=useMemo(()=>Array.from(new Map(releases.filter(r=>r.collection).map(r=>[`${r.artist_id}:${r.collection}`,{id:`${r.artist_id}:${r.collection}`,name:r.collection,artist:r.artist_name,songs:releases.filter(x=>x.artist_id===r.artist_id&&x.collection===r.collection)}])).values()),[releases]);
  const activeList=lists.find(x=>x.item_id===playlistId);
@@ -141,7 +143,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
     likePending={itemPending("saved",release.id)}
     onLike={()=>void change("saved",release.id,!has("saved",release.id))}
     onPlay={()=>play(release)}
-    onArtist={isVerifiedArtistRelease(release)?()=>openArtist(release.artist_id):undefined}
+    onArtist={isVerifiedArtistRelease(release)?()=>openArtist(release.attributed_artist_profile_id||release.artist_id):undefined}
     onSeek={time=>seek(release.id,time)} position={progress.position} duration={progress.duration}
     playlists={lists} playlistPending={id=>itemPending("playlist",id)}
     onAddPlaylist={id=>{const list=lists.find(l=>l.item_id===id);if(list)void change("playlist",id,true,list.label,[...new Set([...list.track_ids,release.id])]);}}

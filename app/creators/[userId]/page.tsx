@@ -7,7 +7,8 @@ import {releasePath} from "../../../lib/releaseLinks";
 import PublicNavigation from "../../../components/PublicNavigation";
 import PublicFooter from "../../../components/PublicFooter";
 import "../../streaming-public.css";
-import MixtapeArtistStage from "../../../components/MixtapeArtistStage";
+import ArtistCover from "../../../components/ArtistCover";
+import {artistCover,canEditCover} from "../../../lib/artistCover";
 import FanPaymentPoint from "../../../components/FanPaymentPoint";
 import { creatorDisplayName } from "../../../lib/profileIdentity";
 import {creditedToArtist,releaseHasArtist} from "../../../lib/releaseArtistMatch";
@@ -22,7 +23,8 @@ export default async function PublicCreatorPage({params}:{params:Promise<{userId
  let {data:profile}=await admin.from("profiles").select(fields).eq("public_slug",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle();
  if(!profile&&/^[0-9a-f-]{36}$/i.test(handle))({data:profile}=await admin.from("profiles").select(fields).eq("id",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle());
  if(!profile)notFound();
- const [published,sessionUser]=await Promise.all([chart(),viewer()]);
+ const [published,sessionUser,cover]=await Promise.all([chart(),viewer(),artistCover(profile.id)]);
+ const editable=!cover.error&&profile.creator_types?.includes("Artist")&&await canEditCover(sessionUser?.id,profile.id);
  const name=creatorDisplayName(profile),verifiedReleases=published.filter((song:any)=>releaseHasArtist(song,profile.id,name)),photos=(profile.photo_catalog||[]).slice(0,5),interview=mediaEmbed(profile.interview_url);
  const sourceRows=verifiedReleases.length?await admin.from('music_releases').select('id,source_track_id').in('id',verifiedReleases.map((r:any)=>r.id)):{data:[],error:null};
  const sourceTitles=new Map((sourceRows.data||[]).filter((r:any)=>r.source_track_id).map((r:any)=>[r.source_track_id,verifiedReleases.find((song:any)=>song.id===r.id)?.title]));
@@ -32,12 +34,9 @@ export default async function PublicCreatorPage({params}:{params:Promise<{userId
  const {data:follow}=sessionUser?await admin.from('fan_music_library').select('item_id').eq('user_id',sessionUser.id).eq('kind','following').eq('item_id',profile.id).maybeSingle():{data:null};
  const content=<main className="public-creator-shell fm-mixtape-profile"><div className="content creator-profile-page public-creator-page">
   <div className="fm-mixtape-profile-toolbar"><Link href="/creators">← Meet more artists</Link></div>
-  <MixtapeArtistStage className="mx-profile-stage" name={name} portrait={profile.hero_image_url||profile.avatar_url}
-     description={profile.epk_tagline||profile.bio||"Independent creator on FACKTS Music."}
-     location={profile.location} genres={profile.skills_genres||[]}
-     actions={<ReleaseAudienceActions artistId={profile.id} userId={sessionUser?.id} following={Boolean(follow)}/>}
-   />
-  <FanPaymentPoint artistName={name}/>
+  <ArtistCover key={profile.id} id={profile.id} name={name} avatar={profile.avatar_url} legacy={profile.hero_image_url}
+    initial={cover.data} editable={editable} first={verifiedReleases[0]?.id} userId={sessionUser?.id}
+    following={Boolean(follow)} details={[profile.location,...(profile.skills_genres||[]).slice(0,2)].filter(Boolean).join(" · ")}/>
   <nav className="fm-mixtape-profile-nav" aria-label="Artist profile sections"><a href="#artist-music">Music</a><a href="#artist-story">About</a><a href="#artist-credits">Credits</a></nav>
   <section id="artist-music" className="fm-creator-published panel" aria-label="Official FACKTS releases"><div className="creator-section-heading"><span className="eyebrow">RELEASED ON FACKTS MUSIC</span><h2>Music</h2></div>
     {verifiedReleases.length?<div className="fm-creator-published-list">{verifiedReleases.map(song=><article key={song.id}>
@@ -47,6 +46,7 @@ export default async function PublicCreatorPage({params}:{params:Promise<{userId
      <Link href={releasePath(song)}>Open ↗</Link>
     </article>)}</div>:<p className="fm-creator-empty-releases">No published FACKTS releases yet. Once this artist's music is approved, it will appear here automatically.</p>}
    </section>
+  <FanPaymentPoint artistName={name}/>
   {!!photos.length&&<section className="creator-photo-catalog"><div className="creator-section-heading"><span className="eyebrow">MEDIA</span><h2>Photo catalogue</h2></div><div>{photos.map((photo:string,index:number)=><img src={photo} alt={`${name} ${index+1}`} key={photo}/>)}</div></section>}
   <section id="artist-story" className="creator-profile-grid compact"><article className="panel"><span className="eyebrow">PROFILE</span><h2>About {name}</h2><p>{profile.bio||"Bio coming soon."}</p><dl><div><dt>Location</dt><dd>{profile.location||"Not listed"}</dd></div><div><dt>Sound</dt><dd>{(profile.skills_genres||[]).join(" · ")||"Not listed"}</dd></div></dl><div className="public-profile-links">{profile.social_links?.primary&&<a href={profile.social_links.primary} target="_blank" rel="noreferrer">Social ↗</a>}{profile.streaming_links?.primary&&<a href={profile.streaming_links.primary} target="_blank" rel="noreferrer">Streaming ↗</a>}</div></article><article className="panel creator-top-five"><span className="eyebrow">TOP FIVE</span><h2>Artist picks</h2><div className="creator-song-list">{!(profile.top_songs||[]).length&&<p>No selected songs yet.</p>}{(profile.top_songs||[]).map((song:any,index:number)=>{const src=mediaEmbed(song.url,true);return <div className="creator-song-player" key={`${song.title}-${index}`}><div className="creator-song-heading"><span>{String(index+1).padStart(2,"0")}</span><strong>{song.title}</strong>{song.url&&<a href={song.url} target="_blank" rel="noreferrer">Open ↗</a>}</div>{src?<iframe src={src} title={`${song.title} player`} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture"/>:song.url&&<a className="creator-song-fallback" href={song.url} target="_blank" rel="noreferrer">Play on original platform ↗</a>}</div>})}</div></article></section>
   {(profile.interview_url||profile.interview_title)&&<section className="panel creator-interview compact"><div><span className="eyebrow">FEATURED INTERVIEW</span><h2>{profile.interview_title||`Meet ${name}`}</h2></div>{interview?<iframe src={interview} title={profile.interview_title||`${name} interview`} allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen/>:<a className="secondary-button-inline" href={profile.interview_url} target="_blank" rel="noreferrer">Watch interview ↗</a>}</section>}

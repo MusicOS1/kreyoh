@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
 import {releasePath} from "../lib/releaseLinks";
+import {useRouter} from "next/navigation";
 import Link from "next/link";
 import MixtapeArtistStage from "./MixtapeArtistStage";
 import type {MusicArtist} from "../lib/musicArtistsTypes";
@@ -63,6 +64,8 @@ export default function ArtistDiscovery({
  const highlights=selectedArtist?.achievements||[];
  const interview=selectedArtist?.interview||null;
  const embed=interview?youtubeEmbed(interview.url):null;
+ const router=useRouter();
+ const visit=(artist:MusicArtist & {catalogueOnly?:boolean})=>artist.catalogueOnly?setSelected(artist.id):router.push('/creators/'+encodeURIComponent(artist.slug||artist.id));
  const fullHref=selectedArtist&&!selectedArtist.catalogueOnly?"/creators/"+encodeURIComponent(selectedArtist.slug||selectedArtist.id):"";
  return <section className="fm-artist-room" aria-label="FACKTS artist discovery">
   {!selectedArtist&&<div className="fm-artist-intro">
@@ -152,12 +155,12 @@ export default function ArtistDiscovery({
     <div role="group" aria-label="Music genres">{genres.map(item=><button type="button" key={item} aria-pressed={genre===item} onClick={()=>setGenre(item)}>{item}</button>)}</div>
    </div>
    <div className="fm-artist-grid">{filtered.map(artist=><article className="fm-artist-card" key={artist.id}>
-    <button type="button" className="fm-artist-open" onClick={()=>setSelected(artist.id)}>
+    <button type="button" className="fm-artist-open" onClick={()=>visit(artist)}>
      <div className="fm-artist-cover">{artistPhoto(artist)?<img src={artistPhoto(artist)!} alt="" loading="lazy"/>:<span>{artistName(artist)}</span>}</div>
      <span className="fm-artist-card-copy"><strong>{artist.name}</strong><small>{artist.genres.slice(0,2).join(" · ")||artist.location||"FACKTS Music Artist"}</small>
       <span>{artistTracks(artist).length} verified releases</span></span>
     </button>
-    <div className="fm-artist-card-actions"><button type="button" onClick={()=>setSelected(artist.id)}>View artist →</button></div>
+    <div className="fm-artist-card-actions"><button type="button" onClick={()=>visit(artist)}>View artist →</button></div>
    </article>)}</div>
    {!filtered.length&&<div className="fm-artist-empty">No public artist profiles match that search. Try a different sound or name.</div>}
   </>}

@@ -77,3 +77,16 @@
  .fm-creators-page .fm-directory-hero h1{font-size:clamp(43px,12vw,68px)!important}
 }
 @media(prefers-reduced-motion:reduce){.fm-mixtape-profile *, .fm-creators-page *{transition:none!important;animation:none!important}}
+
+/* Navigation already occupies its own row above the public profile. */
+main.public-creator-shell.fm-mixtape-profile{padding-top:0!important}
+.fm-mixtape-profile .fm-mixtape-profile-nav{padding:10px 0;margin-bottom:14px}
+.fm-mixtape-profile .fm-creator-published-list article .community-actions button{
+ background:transparent;border:1px solid #505054;min-height:42px;border-radius:26px;padding:0 14px;color:white;cursor:pointer}
+@media(max-width:600px){
+ .fm-mixtape-profile .fm-creator-published-list article{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto!important;align-items:center;gap:10px!important;padding:10px!important}
+ .fm-mixtape-profile .fm-creator-published-list article>*{grid-area:auto!important;min-width:0}
+ .fm-mixtape-profile .fm-creator-published-list article>a:last-child{grid-column:2!important}
+ .fm-mixtape-profile .fm-creator-published-list article .community-actions{margin:0;padding:0}
+ .fm-mixtape-profile .fm-creator-published-list article strong{overflow-wrap:anywhere}
+}

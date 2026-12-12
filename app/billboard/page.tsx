@@ -1,3 +1,4 @@
+import {artistDestinations} from "../../lib/artistDestinations";
 import Link from "next/link";
 import {Suspense} from "react";
 import {chartPage,chartPageHref} from "../../lib/chartPagination";
@@ -28,8 +29,10 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
   (!query||[r.title,r.artist_name,r.collection||""].join(" ").toLowerCase().includes(query)));
  const ranks=new Map(releases.map((r,index)=>[r.id,index+1]));
  const page=chartPage(filtered.length,params.page);
- const entries:ChartEntry[]=filtered.slice(page.offset,page.offset+page.size).map(r=>({
-  id:r.id,public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
+ const visible=filtered.slice(page.offset,page.offset+page.size);
+ const destinations=await artistDestinations(visible);
+ const entries:ChartEntry[]=visible.map(r=>({
+  id:r.id,artistHref:destinations.get(r.id),public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
   collection:r.collection,has_cover:r.has_cover,votes:r.votes,plays:r.plays,explicit:r.explicit,debut:r.debut,
   release_at:r.release_at,position:ranks.get(r.id)!
  }));

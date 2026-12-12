@@ -23,6 +23,7 @@ export function createAdminClient() {
     supabaseUrl,
     serviceRoleKey,
     {
+      ...(process.env.VERCEL_ENV==="preview" && supabaseUrl==="https://ainbrrwunprlntofvmob.supabase.co" && process.env.COVER_PREVIEW_ACCESS ? {global:{headers:{"x-cover-preview":process.env.COVER_PREVIEW_ACCESS}}} : {}),
       auth: {
         autoRefreshToken: false,
         persistSession: false,

@@ -14,9 +14,10 @@ const finance='00000000-0000-4000-8000-000000000011', empty='00000000-0000-4000-
 const fan='00000000-0000-4000-8000-000000000013',song='45000000-0000-4000-8000-000000000001';
 const title='Nairobi Soundcheck';
 const {db,master,cover}=await releaseDatabase();
+await db.exec(readFileSync('supabase/migrations/20261212093000_artist_covers.sql','utf8'));await db.exec('alter table profiles add column if not exists avatar_url text');
 const roles=[[finance,'finance'],[empty,'newartist'],[fan,'fan']];
 for(const [id,name] of roles) await db.query('insert into profiles(id,full_name,creator_types) values($1,$2,$3)',[id,'Preview '+name,[id===empty?'Artist':'Fan']]);
-await db.query("update profiles set stage_name='Soundcheck Artist',public_slug='soundcheck-artist' where id=$1",[artist]);
+await db.query("update profiles set avatar_url='/branding/fackts-creator-sky.jpg', stage_name='Soundcheck Artist',public_slug='soundcheck-artist' where id=$1",[artist]);
 await db.query("insert into control_room_admins values($1,true,array['finance'])",[finance]);
 await db.exec(`alter table projects alter column id set default gen_random_uuid(), add column project_type text, add column progress integer, add column join_requests_open boolean, add column created_by uuid;
  alter table studio_sessions alter column id set default gen_random_uuid(), add column ends_at timestamptz, add column location text, add column notes text, add column outcomes text, add column media_source_url text, add column media_notes text, add column is_backlog boolean default false;
@@ -26,7 +27,7 @@ await db.exec(readFileSync('tests/fixtures/play-accounting.sql','utf8'));
 await db.exec(readFileSync('supabase/migrations/20261125053000_finance_payment_requests.sql','utf8'));
 await db.query("insert into fan_music_library(user_id,kind,item_id,label) values($1,'playlist',$2,'Soundcheck favourites')",[fan,crypto.randomUUID()]);
 const audioKey='releases/'+artist+'/'+song+'/audio';
-await db.query("insert into music_releases(id,artist_id,title,artist_name,genre,credits,rights_confirmed_at,release_at,status,audio_type,audio_key) values($1,$2,$3,'Test Artist','Instrumental','Test Artist · preview composition; Guest Keys · off-platform keyboard',now(),now()-interval '1 day','published','audio/wav',$4)",[song,artist,title,audioKey]);
+await db.query("insert into music_releases(id,artist_id,title,artist_name,genre,credits,rights_confirmed_at,release_at,status,audio_type,audio_key) values($1,$2,$3,'Soundcheck Artist','Instrumental','Test Artist · preview composition; Guest Keys · off-platform keyboard',now(),now()-interval '1 day','published','audio/wav',$4)",[song,artist,title,audioKey]);
 const r2=mockProductionR2();
 const samples=Buffer.alloc(16*16000);
 for(let i=0;i<samples.length/2;i++){
@@ -41,7 +42,7 @@ r2.objects.get('/fixture/'+master.storage_path).etag=master.storage_etag;
 const coverRow=(await db.query('select storage_path from project_assets where id=$1',[cover])).rows[0];
 r2.seed(coverRow.storage_path,'image/png',readFileSync('public/branding/fackts-music-logo.png'));
 const rest=productionRest(db,{
- releases:true,extraUsers:roles,extraTables:['music_play_sessions','finance_payment_requests'],
+ releases:true,extraUsers:roles,extraTables:['artist_covers','music_play_sessions','finance_payment_requests'],
  async extraRest({url,table,body,send}){
   if(!url.pathname.startsWith('/rest/v1/rpc/'))return false;
   if(table==='public_release_play_counts'){
@@ -68,7 +69,7 @@ const env={
  VERCEL_ENV:'production',FINANCE_BACKOFFICE_WRITES_ENABLED:'true',PAYSTACK_PAYMENTS_ENABLED:'false',
  PAYSTACK_LIVE_ENABLED:'false',FACKTS_AI_HELPER_ENABLED:'false'
 };
-const app=spawn(process.execPath,['--require',resolve('tests/helpers/r2-fixture.cjs'),'node_modules/next/dist/bin/next',...(process.argv.includes('--built')?['start']:['dev','--webpack']),'--hostname',loopback,'--port',String(appPort)],{env,stdio:'inherit'});
+const app=spawn(process.execPath,['--require',resolve('tests/helpers/r2-fixture.cjs'),'node_modules/next/dist/bin/next',...(process.argv.includes('--built')?['start']:['dev','--webpack']),'--hostname',loopback,'--port',String(appPort)],{env,stdio:['ignore','inherit','inherit']});
 console.log('Local review: http://localhost:'+appPort+'/billboard/'+song);
 console.log('Synthetic users: lead, artist, outsider (reviewer), fan, finance and newartist @example.test. Test password: isolated-password.');
 async function stop(){app.kill();rest.server.close();r2.server.close();await db.close();}

@@ -398,3 +398,10 @@ export async function readReleaseShareCover(key:string){
  if(size!==object.ContentLength)throw Error("Incomplete cover image.");
  return Buffer.concat(chunks);
 }
+
+export async function putArtistCover(key:string, bytes:Buffer) {
+ const config=readR2Config();
+ await createR2Client(config,true).send(new PutObjectCommand({
+  Bucket:config.bucket, Key:key, Body:bytes, ContentType:"image/webp",
+ }), {abortSignal:AbortSignal.timeout(15000)});
+}

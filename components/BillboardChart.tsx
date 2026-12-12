@@ -6,7 +6,7 @@ import {PlayIcon,ArrowUpRight} from "./Icons";
 import MusicPlayCount from "./MusicPlayCount";
 import {VoteButton,ShareRelease,ReleaseVoteCount} from "./ReleaseControls";
 
-export type ChartEntry={id:string;public_slug?:string|null;artist_id:string;title:string;artist_name:string;collection:string|null;
+export type ChartEntry={id:string;artistHref?:string;public_slug?:string|null;artist_id:string;title:string;artist_name:string;collection:string|null;
  has_cover:boolean;votes:number;plays?:number|null;explicit?:boolean;debut?:boolean;release_at:string;position:number};
 type QueueEntry=Pick<ChartEntry,"id"|"title"|"artist_name"|"has_cover">;
 type Props={entries:ChartEntry[];catalogue:QueueEntry[];savedIds:string[];allCount:number;userId?:string;votedIds:string[];featured:boolean};
@@ -34,7 +34,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
      <button type="button" className="fc-art-play" onClick={()=>play(r.id,catalogue,savedIds)} aria-label={"Play "+r.title}>
       <PlayIcon size={22}/></button>
     </div>
-    <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artist_name}</p>
+    <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artistHref?<Link href={r.artistHref} prefetch={false}>{r.artist_name}</Link>:r.artist_name}</p>
      <div className="fc-rank-stats"><span><MusicPlayCount id={r.id} count={r.plays}/></span><span><ReleaseVoteCount id={r.id} count={r.votes}/> this week</span></div></div>
     <ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>
    </article>)}
@@ -51,7 +51,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
       <span className="fc-cover-play"><PlayIcon size={19}/></span>
      </button>
      <div className="fc-chart-song-title"><Link prefetch={false} href={releasePath(r)}><strong>{r.title}</strong></Link>
-      <span>{r.artist_name}</span>{r.collection&&<small>{r.collection}</small>}</div>
+      <span>{r.artistHref?<Link href={r.artistHref} prefetch={false}>{r.artist_name}</Link>:r.artist_name}</span>{r.collection&&<small>{r.collection}</small>}</div>
     </div>
     <div className="fc-row-votes"><strong><MusicPlayCount id={r.id} count={r.plays}/></strong><small><ReleaseVoteCount id={r.id} count={r.votes}/> votes</small></div>
     <div className="fc-row-actions"><ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>

@@ -54,6 +54,7 @@ function isPublicRoute(
     (pathname.toLowerCase() !== "/billboard/submit" && /^\/billboard\/[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(pathname) && pathname.length <= 171) ||
     /^\/billboard\/[0-9a-f-]{36}$/i.test(pathname) ||
     /^\/api\/releases\/[0-9a-f-]{36}\/(?:media|comments|share-cover)$/i.test(pathname) ||
+    pathname === "/api/artist-cover" ||
     pathname === "/creators" ||
     pathname.startsWith("/creators/") ||
     /^\/payments\/pay\/[0-9a-f-]{36}$/i.test(pathname)
