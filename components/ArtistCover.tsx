@@ -61,7 +61,7 @@ export default function ArtistCover({id,name,avatar,legacy,initial,editable,user
   catch(error){if((error as Error).name!=='AbortError')tell(url)}
  }
  return <section className={styles.wrap} aria-label="Artist">
-  <div className={styles.hero}>
+  <div className={styles.hero} data-empty={!src}>
    {src&&<img key={src} className={styles.photo} src={src} alt="" fetchPriority="high" onError={e=>e.currentTarget.hidden=true}
     style={{objectPosition:(editing?x:saved?.x??50)+'% '+(editing?y:saved?.y??50)+'%'}}/>}
    {editable&&!editing&&<button className={styles.edit} onClick={()=>{reset();edit(true)}}>Edit cover</button>}
@@ -70,7 +70,7 @@ export default function ArtistCover({id,name,avatar,legacy,initial,editable,user
     <div><h1>{name}</h1>{details&&<p>{details}</p>}</div>
    </div>
   </div>
-  {editing?<fieldset className={styles.tools} disabled={busy}>
+  {editable&&editing?<fieldset className={styles.tools} disabled={busy}>
    <legend>Cover preview</legend>
    <input hidden ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void choose(file)}}/>
    <div><button onClick={()=>input.current?.click()}>{src?'Replace photo':'Upload photo'}</button>
@@ -81,10 +81,14 @@ export default function ArtistCover({id,name,avatar,legacy,initial,editable,user
    </>}
    <div><button className={styles.primary} disabled={!remove&&!photo&&!saved?.image_id} onClick={save}>{busy?'Working…':'Save cover'}</button>
    <button onClick={()=>{reset();edit(false)}}>Cancel</button></div>
-  </fieldset>:<div className={styles.actions}>
-   {first&&<button className={styles.primary} onClick={()=>play(first)}>▶︎ Play</button>}
+  </fieldset>:editable?null:<div className={styles.actions}>
+   {first&&<button className={styles.primary} onClick={()=>play(first)}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8L3 15Z"/></svg>Play</button>}
    {userId!==id&&<ReleaseAudienceActions artistId={id} userId={userId} following={following} compactFollow/>}
-   <button onClick={share}>Share</button>
+   <button className={styles.share} aria-label="Share" title="Share" onClick={share}>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+     <circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8 10.5l7-4M8 13.5l7 4"/>
+    </svg>
+   </button>
   </div>}
   {notice&&<p role="status">{notice}</p>}
  </section>

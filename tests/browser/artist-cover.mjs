@@ -25,7 +25,10 @@ const image=p=>p.locator('img[src*="api/artist-cover"]');
 const loaded=async p=>{await image(p).waitFor();await image(p).evaluate(e=>e.decode());return image(p).getAttribute('src')};
 try{
  const p=await open('artist');
+ const editor=origin+'/workspaces/artist/profile';
+ assert.equal(await button(p,'Edit cover').count(),0);
  await shot(p,'empty');
+ await p.goto(editor);
  const click=name=>button(p,name).click();
  const photo=async file=>{await p.locator('input[type=file][accept*=jpeg]').first().setInputFiles('public/branding/'+file+'.jpg');await p.locator('img[src^="blob:"]').first().waitFor()};
  let version='';
@@ -37,6 +40,10 @@ try{
  console.log('bytes',(await (await p.request.get(origin+src)).body()).length);
  assert.equal(await image(p).evaluate(e=>e.style.objectPosition),'50% 51%');
  await shot(p,'owner');
+ await p.getByText(/View Public Profile/).click();
+ assert.equal(await loaded(p),src);
+ assert.equal(await button(p,'Edit cover').count(),0);
+ await p.goto(editor);
  await click('Edit cover');await p.getByLabel('Vertical',{exact:true}).press('ArrowLeft');await save();
  await p.reload();assert.equal(await loaded(p),src);assert.equal(await image(p).evaluate(e=>e.style.objectPosition),'50% 50%');
  await click('Edit cover');await photo('fackts-creator-sky');await click('Cancel');assert.equal(await loaded(p),src);
@@ -53,9 +60,12 @@ try{
     await fan.setViewportSize({width,height});await fan.waitForTimeout(450);await shot(fan,name);
     assert(await fan.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    }
-   await button(fan,'▶︎ Play').click();
+   await button(fan,'Play').click();
    assert.equal(await fan.waitForFunction(()=>Array.from(document.querySelectorAll('audio')).some(a=>a.currentTime>0&&!a.paused),null,{timeout:6000}).then(()=>true,()=>false),true);
   }
+  await fan.goto(editor+'?artist='+artist);
+  assert.equal(await button(fan,'Edit cover').count(),0);
+  assert.equal(await fan.locator('input[type=file]').count(),0);
  }
  await click('Edit cover');await photo('fackts-creator-sky');await save();assert.notEqual(await loaded(p),src);
  await click('Edit cover');await click('Remove cover');await save();await p.reload();assert.equal(await image(p).count(),0);

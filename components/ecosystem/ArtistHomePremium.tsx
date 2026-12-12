@@ -41,6 +41,7 @@ export default function ArtistHomePremium({identity,profile,project,availablePro
    <ArtistHeroGallery name={artistName} projectName={projectName} projectSummary={projectSummary} projectHref={projectHref} hasProject={hasCurrentProject} hasProjects={hasProjects} photos={validImages(profile,identity.avatar)}/>
    <header className={styles.resumeHeader}>
      <p>{hasProjects?"Pick up where you left off.":"Start your music journey on FACKTS."}</p>
+        <Link href="/workspaces/artist/profile">Manage Artist Profile</Link>
         <AndroidDownloadLink/>
    </header>
    <ProjectTracksNavigator projects={availableProjects} currentProjectId={project?.id} overviewPeriod={insightDays}/>

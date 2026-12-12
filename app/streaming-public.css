@@ -90,3 +90,18 @@ main.public-creator-shell.fm-mixtape-profile{padding-top:0!important}
  .fm-mixtape-profile .fm-creator-published-list article .community-actions{margin:0;padding:0}
  .fm-mixtape-profile .fm-creator-published-list article strong{overflow-wrap:anywhere}
 }
+
+/* Keep the photograph flush with the profile and the releases on one surface. */
+.fm-mixtape-profile .public-creator-page{position:relative;padding:0 4% 120px}
+.fm-mixtape-profile .public-creator-page>section[aria-label="Artist"]{margin-inline:-4.347826%}
+.fm-mixtape-profile .fm-mixtape-profile-toolbar{position:absolute;top:10px;left:4%;z-index:1}
+.fm-mixtape-profile .fm-mixtape-profile-toolbar a{display:flex;align-items:center;min-height:44px;padding:0 14px;background:#0b0b0bcc;color:white!important;border-radius:24px}
+.fm-mixtape-profile .fm-mixtape-profile-nav{padding:0;margin-bottom:0}
+.fm-mixtape-profile-nav a{padding:12px 0}
+.fm-mixtape-profile-nav a:hover,.fm-mixtape-profile-nav a:focus-visible{box-shadow:inset 0 -2px #ff6a00}
+.fm-mixtape-profile #artist-music,.fm-mixtape-profile #artist-music article{border:0!important;border-radius:0!important;background:transparent!important;padding:0!important}
+.fm-mixtape-profile #artist-music article{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto!important;align-items:center;gap:12px!important;padding-block:12px!important;border-bottom:1px solid #ffffff18!important}
+.fm-mixtape-profile #artist-music article a{text-decoration:none}
+.fm-mixtape-profile #artist-music article strong{font-size:16px;overflow-wrap:anywhere}
+.fm-mixtape-profile #artist-music article small{display:block;font-size:13px;margin-top:4px}
+.fm-mixtape-profile #artist-music .fm-creator-release-art{width:52px!important;height:52px!important}

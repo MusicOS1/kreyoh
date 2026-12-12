@@ -19,3 +19,11 @@
 .tools label{display:grid;grid-template-columns:90px 1fr;align-items:center;font-size:14px}
 .tools input[type=range]{width:100%;min-width:0;accent-color:#ff6a00;padding:0;height:28px}
 .tools input[hidden]{display:none}
+.hero{min-height:clamp(256px,62vw,410px);background:radial-gradient(ellipse at 15% 90%,#78330d80,transparent 65%),linear-gradient(125deg,#262326,#0b0b0b)}
+.hero[data-empty=true]{min-height:clamp(174px,32vw,245px)}
+.hero:after{background:linear-gradient(180deg,transparent 24%,#0b0b0b33 46%,#0b0b0bd9 87%,#0b0b0b)}
+.identity img,.identity b{width:clamp(70px,11vw,110px);border-color:#ffffffa6;box-shadow:0 4px 20px #0007}
+.identity h1{font-size:clamp(34px,8.7vw,84px);line-height:.99;text-wrap:balance}
+.wrap .actions button.primary{gap:6px;padding:0 23px}
+.wrap .actions button.share{width:44px;padding:0;border-color:transparent;background:none}
+.wrap .actions button.share:hover{background:#262626}
