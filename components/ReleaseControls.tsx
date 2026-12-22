@@ -1,5 +1,6 @@
 "use client";
 import {useActionState,useState,useRef,useEffect} from 'react';
+import {billboardInteraction} from '../lib/billboardInteraction';
 import {releasePath} from '../lib/releaseLinks';
 import {backgroundInteraction,backgroundFormAction} from '../lib/backgroundInteraction';
 
@@ -11,13 +12,13 @@ export function ReleaseManagement({id,status:initialStatus,owner=false}:{id:stri
  <div className="community-actions">{owner?<button name="operation" value="withdraw" disabled={pending||status==='withdrawn'}>Withdraw release</button>:status==='pending'?<><button name="operation" value="publish" disabled={pending}>Approve release</button><button name="operation" value="reject" disabled={pending}>Return to artist</button></>:status==='published'?<button name="operation" value="remove" disabled={pending}>Remove from public</button>:null}</div>
  {state.message&&<p role="status">{state.message}</p>}</form>;
 }
-export function VoteButton({id,voted,own=false}:{id:string;voted:boolean;own?:boolean}){
+export function VoteButton({id,voted,own=false,publicBillboard=false}:{id:string;voted:boolean;own?:boolean;publicBillboard?:boolean}){
  const [selected,setSelected]=useState(voted),[pending,setPending]=useState(false),[notice,setNotice]=useState('');
  const lock=useRef(false);
  async function vote(){
   if(own||lock.current)return;
   const previous=selected;setNotice('');lock.current=true;setPending(true);setSelected(!previous);window.dispatchEvent(new CustomEvent('fm-release-vote',{detail:{id,delta:previous?-1:1}}));
-  try{const result=await backgroundInteraction<{ok:boolean;error?:string}>('releaseVote',{id,enabled:!previous});if(!result.ok)throw new Error(result.error||'Vote could not be saved.');}
+  try{const result=publicBillboard?await billboardInteraction({action:'vote',releaseId:id,enabled:!previous}):await backgroundInteraction<{ok:boolean;error?:string;count?:number}>('releaseVote',{id,enabled:!previous});if(typeof result.count==='number')window.dispatchEvent(new CustomEvent('fm-release-vote',{detail:{id,count:result.count}}));if(!result.ok)throw new Error(result.error||'Vote could not be saved.');}
   catch(error){setSelected(previous);window.dispatchEvent(new CustomEvent('fm-release-vote',{detail:{id,delta:previous?1:-1}}));setNotice(error instanceof Error?error.message:'Try again.');}
   finally{lock.current=false;setPending(false);}
  }
@@ -29,6 +30,19 @@ export function ShareRelease({id,title,publicSlug}:{id:string;title:string;publi
 
 export function ReleaseVoteCount({id,count}:{id:string;count:number}){
  const[value,setValue]=useState(count);
- useEffect(()=>{const update=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail.id===id)setValue(current=>Math.max(0,current+detail.delta));};window.addEventListener('fm-release-vote',update);return()=>window.removeEventListener('fm-release-vote',update);},[id]);
+ useEffect(()=>{const update=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail.id===id)setValue(current=>typeof detail.count==='number'?detail.count:Math.max(0,current+detail.delta));};window.addEventListener('fm-release-vote',update);return()=>window.removeEventListener('fm-release-vote',update);},[id]);
  return <span>{value} votes</span>;
+}
+
+export function BillboardLike({id,liked,count}:{id:string;liked:boolean;count:number}){
+ const [selected,setSelected]=useState(liked),[total,setTotal]=useState(count),[pending,setPending]=useState(false),[notice,setNotice]=useState('');
+ const busy=useRef(false);
+ async function change(){
+  if(busy.current)return;busy.current=true;setPending(true);setNotice('');
+  try{const result=await billboardInteraction({action:'like',releaseId:id,enabled:!selected});
+   setSelected(!selected);setTotal(typeof result.count==='number'?result.count:Math.max(0,total+(selected?-1:1)));
+  }catch(error){setNotice(error instanceof Error?error.message:'Could not save like.');}
+  finally{busy.current=false;setPending(false);}
+ }
+ return <div><button type="button" disabled={pending} aria-pressed={selected} aria-label={selected?'Unlike song':'Like song'} onClick={()=>void change()}>{selected?'♥ Liked':'♡ Like'} · {total}</button>{notice&&<p role="status">{notice}</p>}</div>;
 }

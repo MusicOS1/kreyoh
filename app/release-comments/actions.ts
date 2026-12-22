@@ -1,15 +1,16 @@
 "use server";
 
 import {revalidatePath} from "next/cache";
+import {billboardGuestKey} from "../../lib/billboardGuest";
 import {communityAccount,uuidPattern} from "../../lib/community";
 import {createAdminClient} from "../../lib/supabase/admin";
 
 type DbComment={
-  id:string;release_id:string;author_id:string;parent_id:string|null;
+  id:string;release_id:string;author_id:string|null;guest_key:string|null;parent_id:string|null;
   body:string;created_at:string;deleted_at:string|null;
 };
 export type PublicReleaseComment={
-  id:string;parentId:string|null;authorId:string;authorName:string;
+  id:string;parentId:string|null;authorId:string;authorName:string;canDelete?:boolean;guest?:boolean;
   body:string;createdAt:string;deleted:boolean;
 };
 
@@ -25,11 +26,12 @@ export async function listReleaseComments(releaseId:string):Promise<{ok:boolean;
     const admin=createAdminClient();
     await publishedRelease(admin,releaseId);
     const {data,error}=await admin.from("music_release_comments")
-      .select("id,release_id,author_id,parent_id,body,created_at,deleted_at")
+      .select("id,release_id,author_id,guest_key,parent_id,body,created_at,deleted_at")
       .eq("release_id",releaseId).order("created_at",{ascending:false}).limit(150);
     if(error)throw new Error("Could not load comments.");
     const rows=((data||[]) as DbComment[]).reverse();
-    const ids=[...new Set(rows.map(row=>row.author_id))];
+    const ids=[...new Set(rows.flatMap(row=>row.author_id?[row.author_id]:[]))];
+    const guest=await billboardGuestKey();
     const {data:profiles,error:profileError}=ids.length
       ?await admin.from("profiles").select("id,stage_name,full_name,nickname").in("id",ids)
       :{data:[],error:null};
@@ -41,7 +43,8 @@ export async function listReleaseComments(releaseId:string):Promise<{ok:boolean;
     return {ok:true,comments:rows.map(row=>({
       id:row.id,
       parentId:row.parent_id&&visibleIds.has(row.parent_id)?row.parent_id:null,
-      authorId:row.author_id,authorName:names.get(row.author_id)||"FACKTS listener",
+      authorId:row.author_id||"",authorName:row.author_id?(names.get(row.author_id)||"FACKTS listener"):"Guest listener",
+      guest:!row.author_id,canDelete:!!guest&&row.guest_key===guest,
       body:row.deleted_at?"":row.body,createdAt:row.created_at,deleted:Boolean(row.deleted_at)
     }))};
   }catch(error){return {ok:false,comments:[],error:error instanceof Error?error.message:"Unable to load comments."};}

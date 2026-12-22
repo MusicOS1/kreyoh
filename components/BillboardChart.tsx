@@ -4,24 +4,25 @@ import {releasePath} from "../lib/releaseLinks";
 import {useListening} from "./ListeningProvider";
 import {PlayIcon,ArrowUpRight} from "./Icons";
 import MusicPlayCount from "./MusicPlayCount";
-import {VoteButton,ShareRelease,ReleaseVoteCount} from "./ReleaseControls";
+import {VoteButton,BillboardLike,ShareRelease,ReleaseVoteCount} from "./ReleaseControls";
 
 export type ChartEntry={id:string;public_slug?:string|null;artist_id:string;title:string;artist_name:string;collection:string|null;
- has_cover:boolean;votes:number;plays?:number|null;explicit?:boolean;debut?:boolean;release_at:string;position:number};
+ has_cover:boolean;votes:number;likes?:number;plays?:number|null;explicit?:boolean;debut?:boolean;release_at:string;position:number};
 type QueueEntry=Pick<ChartEntry,"id"|"title"|"artist_name"|"has_cover">;
-type Props={entries:ChartEntry[];catalogue:QueueEntry[];savedIds:string[];allCount:number;userId?:string;votedIds:string[];featured:boolean};
+type Props={entries:ChartEntry[];catalogue:QueueEntry[];savedIds:string[];allCount:number;userId?:string;votedIds:string[];likedIds:string[];featured:boolean};
 const cover=(r:ChartEntry)=>"/api/releases/"+encodeURIComponent(r.id)+"/media?kind=cover";
 
-function ChartActions({r,userId,voted}:{r:ChartEntry;userId?:string;voted:boolean}){
+function ChartActions({r,userId,voted,liked}:{r:ChartEntry;userId?:string;voted:boolean;liked:boolean}){
  return <div className="fc-chart-actions">
-  {userId?<VoteButton id={r.id} voted={voted} own={userId===r.artist_id}/>:
-   <Link prefetch={false} href={"/login?next="+encodeURIComponent(releasePath(r))}>Sign in to vote</Link>}
+  <VoteButton id={r.id} voted={voted} own={userId===r.artist_id} publicBillboard/>
+  <BillboardLike id={r.id} liked={liked} count={r.likes||0}/>
+  <Link prefetch={false} href={releasePath(r)+"#song-comments"}>Comment</Link>
   <ShareRelease id={r.id} title={r.title} publicSlug={r.public_slug}/>
  </div>;
 }
-export default function BillboardChart({entries,catalogue,savedIds,allCount,userId,votedIds,featured}:Props){
+export default function BillboardChart({entries,catalogue,savedIds,allCount,userId,votedIds,likedIds,featured}:Props){
  const {play}=useListening();
- const voted=new Set(votedIds);
+ const voted=new Set(votedIds),liked=new Set(likedIds);
  const stars=featured?entries.slice(0,3):[];
  const more=featured?entries.slice(3):entries;
  return <div className="fc-chart">
@@ -36,7 +37,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
     </div>
     <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artist_name}</p>
      <div className="fc-rank-stats"><span><MusicPlayCount id={r.id} count={r.plays}/></span><span><ReleaseVoteCount id={r.id} count={r.votes}/> this week</span></div></div>
-    <ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>
+    <ChartActions r={r} userId={userId} voted={voted.has(r.id)} liked={liked.has(r.id)}/>
    </article>)}
   </section>}
   <section className="fc-chart-chartlist" aria-label="Full ranked chart">
@@ -54,12 +55,12 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
       <span>{r.artist_name}</span>{r.collection&&<small>{r.collection}</small>}</div>
     </div>
     <div className="fc-row-votes"><strong><MusicPlayCount id={r.id} count={r.plays}/></strong><small><ReleaseVoteCount id={r.id} count={r.votes}/> votes</small></div>
-    <div className="fc-row-actions"><ChartActions r={r} userId={userId} voted={voted.has(r.id)}/>
+    <div className="fc-row-actions"><ChartActions r={r} userId={userId} voted={voted.has(r.id)} liked={liked.has(r.id)}/>
       <Link prefetch={false} className="fc-song-more" href={releasePath(r)} aria-label={"Details for "+r.title}><ArrowUpRight size={17}/></Link></div>
    </article>)}
    {!entries.length&&<div className="fc-no-results">No matching releases. <Link prefetch={false} href="/billboard">View the full chart</Link>.</div>}
    {featured&&stars.length===entries.length&&stars.length>0&&<p className="fc-all-featured">All ranked songs are shown above.</p>}
   </section>
-  <p className="fc-chart-method">Ranked by recorded qualified listens, with weekly fan votes breaking ties. Votes reset Mondays at 00:00 EAT. Plays are lifetime counts since tracking was enabled.</p>
+  <p className="fc-chart-method">Ranked by recorded qualified listens, with weekly fan votes breaking ties. Votes reset Mondays at 00:00 EAT. Guest votes and likes are remembered in this browser. Plays are lifetime counts since tracking was enabled.</p>
  </div>;
 }

@@ -40,6 +40,7 @@ const PUBLIC_ROUTES = [
   "/api/listening",
   // Guest play intake validates origin, session and release in its own handler.
   "/api/music/plays",
+  "/api/billboard/engagement",
   "/admin/login",
   "/admin/access-unavailable",
 ];
@@ -126,7 +127,7 @@ export async function updateSession(
     return result;
   }
   // Public GETs without auth credentials need no remote token validation. Private routes and signed-in sessions keep the existing checks.
-  if ((request.method==="GET"||request.method==="HEAD") && isPublicRoute(pathname) && !request.headers.has("authorization") && !request.cookies.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name))) return finish();
+  if ((request.method==="GET"||request.method==="HEAD"||pathname==="/api/billboard/engagement") && isPublicRoute(pathname) && !request.headers.has("authorization") && !request.cookies.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name))) return finish();
   function unavailable() {
     return finish(new NextResponse(authRecoveryHtml, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "5" } }));
   }

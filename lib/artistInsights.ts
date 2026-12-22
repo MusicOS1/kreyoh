@@ -48,20 +48,22 @@ export async function loadArtistInsights(periodDays:7|30|90=30):Promise<ArtistIn
     .order("qualified_at",{ascending:false})
     .limit(2000))),
   Promise.all(batches.map(async ids=>{
-    const [likes,comments]=await Promise.all([
+    const [likes,guestLikes,comments]=await Promise.all([
       admin.from("music_release_likes").select("release_id",{head:true,count:"exact"})
+        .in("release_id",ids).gte("created_at",start.toISOString()).lte("created_at",now.toISOString()),
+      admin.from("billboard_guest_reactions").select("release_id",{head:true,count:"exact"}).eq("kind","like")
         .in("release_id",ids).gte("created_at",start.toISOString()).lte("created_at",now.toISOString()),
       admin.from("music_release_comments").select("id",{head:true,count:"exact"})
         .in("release_id",ids).gte("created_at",start.toISOString())
         .lte("created_at",now.toISOString()).is("deleted_at",null)
     ]);
-    return {likes,comments};
+    return {likes,guestLikes,comments};
   })),
   Promise.all(batches.map(async ids=>{const [plays,comments]=await Promise.all([admin.from('music_play_sessions').select('release_id',{head:true,count:'exact'}).in('release_id',ids).not('qualified_at','is',null).lte('qualified_at',now.toISOString()),admin.from('music_release_comments').select('id',{head:true,count:'exact'}).in('release_id',ids).is('deleted_at',null).lte('created_at',now.toISOString())]);return {plays,comments};}))]);
   const totalPlays=lifetime.some(r=>r.plays.error||r.plays.count===null)?null:lifetime.reduce((sum,r)=>sum+(r.plays.count||0),0);
   const totalComments=lifetime.some(r=>r.comments.error||r.comments.count===null)?null:lifetime.reduce((sum,r)=>sum+(r.comments.count||0),0);
-  const likes=feedback.some(r=>r.likes.error||r.likes.count===null)?null:
-    feedback.reduce((sum,r)=>sum+(r.likes.count||0),0);
+  const likes=feedback.some(r=>r.likes.error||r.likes.count===null||r.guestLikes.error||r.guestLikes.count===null)?null:
+    feedback.reduce((sum,r)=>sum+(r.likes.count||0)+(r.guestLikes.count||0),0);
   const comments=feedback.some(r=>r.comments.error||r.comments.count===null)?null:
     feedback.reduce((sum,r)=>sum+(r.comments.count||0),0);
   if(result.some(r=>r.error||r.count===null))return {

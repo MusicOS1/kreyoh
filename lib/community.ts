@@ -16,7 +16,7 @@ export async function communityAccount(){
 export const viewer=cache(async()=>{const store=await cookies();if(!store.getAll().some(c=>/^sb-.+-auth-token(?:\.\d+)?$/.test(c.name)))return null;const client=await createClient();const{data:{user}}=await client.auth.getUser();return user;});
 export async function chart({summary=false}:{summary?:boolean}={}){
  const admin=createAdminClient();
- const fields="id,artist_id,title,artist_name,collection,has_cover,votes,explicit,debut,release_at,created_at";
+ const fields="id,artist_id,title,artist_name,collection,has_cover,votes,likes,explicit,debut,release_at,created_at";
  const read=(columns:string)=>readAllRows(()=>admin.from("music_weekly_chart").select(columns).order("votes",{ascending:false}).order("release_at",{ascending:false}).order("id"));
  let result=await read(summary?fields+",public_slug":"*");
  if(summary&&result.error?.code==="42703")result=await read(fields);

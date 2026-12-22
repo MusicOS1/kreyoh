@@ -4,11 +4,12 @@ import {useCallback,useEffect,useState,useRef,type FormEvent} from "react";
 import Link from "next/link";
 import {MessageCircleIcon} from "./Icons";
 import type {PublicReleaseComment} from "../app/release-comments/actions";
+import {billboardInteraction} from "../lib/billboardInteraction";
 import {backgroundInteraction} from "../lib/backgroundInteraction";
 
 export default function ReleaseComments({
-  releaseId,viewerId,initialOpen=false,compact=false,rowAction=false
-}:{releaseId:string;viewerId?:string;initialOpen?:boolean;compact?:boolean;rowAction?:boolean}){
+  releaseId,viewerId,initialOpen=false,compact=false,rowAction=false,publicBillboard=false
+}:{releaseId:string;viewerId?:string;initialOpen?:boolean;compact?:boolean;rowAction?:boolean;publicBillboard?:boolean}){
   const [open,setOpen]=useState(initialOpen);
   const [comments,setComments]=useState<PublicReleaseComment[]>([]);
   const [loaded,setLoaded]=useState(false);
@@ -48,10 +49,10 @@ export default function ReleaseComments({
     if(!draft.trim()||posting.current)return;
     posting.current=true;setBusy(true);setError('');
     const body=draft,parentId=replyTo;
-    try{const result=await backgroundInteraction<{ok:boolean;error?:string}>('commentPost',{releaseId,body,parentId});
+    try{const result=publicBillboard?await billboardInteraction({action:'comment',releaseId,body,parentId}):await backgroundInteraction<{ok:boolean;error?:string}>('commentPost',{releaseId,body,parentId});
       if(result.ok){setDraft(current=>current===body?'':current);setReplyTo(current=>current===parentId?null:current);await refresh();}
       else setError(result.error||"Your comment wasn't posted.");
-    }catch{setError('Your comment could not be posted. Your text is kept; retry when connected.');}
+    }catch(error){setError(error instanceof Error?error.message:'Your comment could not be posted. Your text is kept; retry when connected.');}
     finally{posting.current=false;setBusy(false);}
   }
   async function remove(id:string){
@@ -59,7 +60,7 @@ export default function ReleaseComments({
     const previous=comments.find(comment=>comment.id===id);if(!previous)return;
     deleteLocks.current.add(id);deletedLocally.current.add(id);setDeleting(new Set(deleteLocks.current));setError('');
     setComments(items=>items.map(comment=>comment.id===id?{...comment,deleted:true,body:''}:comment));
-    try{const result=await backgroundInteraction<{ok:boolean;error?:string}>('commentDelete',{id});
+    try{const result=publicBillboard?await billboardInteraction({action:'deleteComment',releaseId,commentId:id}):await backgroundInteraction<{ok:boolean;error?:string}>('commentDelete',{id});
       if(!result.ok)throw new Error(result.error||'Could not delete the comment.');
     }catch(error){deletedLocally.current.delete(id);setComments(items=>items.map(comment=>comment.id===id?previous:comment));setError(error instanceof Error?error.message:'Could not delete comment.');}
     finally{deleteLocks.current.delete(id);setDeleting(new Set(deleteLocks.current));}
@@ -74,8 +75,8 @@ export default function ReleaseComments({
         <div className="fm-comment-meta"><strong>{comment.authorName}</strong><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString("en-KE",{month:"short",day:"numeric",year:"numeric"})}</time></div>
         <p className={comment.deleted?"fm-comment-deleted":"fm-comment-body"}>{comment.deleted?"Comment deleted":comment.body}</p>
         {!comment.deleted&&<div className="fm-comment-tools">
-          {!isReply&&viewerId&&<button type="button" onClick={()=>{setReplyTo(comment.id);setOpen(true);}}>Reply</button>}
-          {viewerId===comment.authorId&&<button type="button" disabled={deleting.has(comment.id)} onClick={()=>void remove(comment.id)}>Delete</button>}
+          {!isReply&&(viewerId||publicBillboard)&&<button type="button" onClick={()=>{setReplyTo(comment.id);setOpen(true);}}>Reply</button>}
+          {((viewerId&&viewerId===comment.authorId)||(publicBillboard&&!viewerId&&comment.canDelete))&&<button type="button" disabled={deleting.has(comment.id)} onClick={()=>void remove(comment.id)}>Delete</button>}
         </div>}
         {replies.length>0&&<div className="fm-comment-replies">{replies.map(reply=>renderComment(reply,true))}</div>}
       </div>
@@ -88,9 +89,10 @@ export default function ReleaseComments({
       <MessageCircleIcon size={18}/><span>{compact?"Comment":"Comments"}{loaded?" ("+comments.filter(comment=>!comment.deleted).length+")":""}</span></>}
     </button>
     {open&&<div className="fm-comments-panel">
-      {viewerId?<form className="fm-comment-compose" onSubmit={submit}>
+      {(viewerId||publicBillboard)?<form className="fm-comment-compose" onSubmit={submit}>
         {replyTo&&<div className="fm-comment-replying">Replying to {comments.find(comment=>comment.id===replyTo)?.authorName||"a listener"} <button type="button" onClick={()=>setReplyTo(null)}>Cancel</button></div>}
         <label htmlFor={"fm-comment-"+releaseId}>{replyTo?"Write a reply":"Join the conversation"}</label>
+        {publicBillboard&&!viewerId&&<small>Posting as Guest listener.</small>}
         <textarea id={"fm-comment-"+releaseId} value={draft} onChange={event=>setDraft(event.target.value)}
           maxLength={600} rows={2} placeholder="What do you think of this track?" required/>
         <div className="fm-comment-compose-bottom"><small>{draft.length}/600</small><button disabled={busy||!draft.trim()} type="submit">{busy?"Posting…":replyTo?"Reply":"Post comment"}</button></div>

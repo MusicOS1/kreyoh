@@ -6,6 +6,7 @@ import ConfiguredFanHero from "../../components/ConfiguredFanHero";
 import PublicNavigation from "../../components/PublicNavigation";
 import PublicFooter from "../../components/PublicFooter";
 import BillboardChart,{type ChartEntry} from "../../components/BillboardChart";
+import {billboardSelections} from "../../lib/billboardGuest";
 import {chart,viewer,currentChartWeek} from "../../lib/community";
 import {createAdminClient} from "../../lib/supabase/admin";
 import "./billboard.css";
@@ -17,10 +18,10 @@ export default function Billboard({searchParams}:{searchParams:Promise<ChartPara
  return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><main className="fm-chart-page"><Suspense fallback={<ChartLoading/>}><BillboardContent searchParams={searchParams}/></Suspense></main><PublicFooter/></>;
 }
 function ChartLoading(){return <header className="fc-chart-header" role="status"><div className="fc-brand-kicker">FACKTS MUSIC CHARTS</div><h1>FACKTS <span>BILLBOARD.</span></h1><p>Loading current rankings…</p><div className="fc-chart-loading" aria-hidden="true"><span/><span/><span/></div></header>;}
-async function chartAccount(){const user=await viewer();if(!user)return {user:null,votedIds:[] as string[],savedIds:[] as string[]};const admin=createAdminClient();const [votes,saved]=await Promise.all([admin.from("music_votes").select("release_id").eq("user_id",user.id).eq("week_start",currentChartWeek()),admin.from("fan_music_library").select("item_id").eq("user_id",user.id).eq("kind","saved").limit(1000)]);return {user,votedIds:(votes.data||[]).map(row=>row.release_id),savedIds:(saved.data||[]).map(row=>row.item_id)};}
+async function chartAccount(){const user=await viewer();if(!user)return {user:null,savedIds:[] as string[]};const admin=createAdminClient();const {data:saved}=await admin.from("fan_music_library").select("item_id").eq("user_id",user.id).eq("kind","saved").limit(1000);return {user,savedIds:(saved||[]).map(row=>row.item_id)};}
 async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams>}){
  const [params,releases,account,heroSettings]=await Promise.all([searchParams,chart({summary:true}),chartAccount(),fanHeroSettings().catch(()=>null)]);
- const {user,votedIds,savedIds}=account;
+ const {user,savedIds}=account;
  const customHero=heroSettings?.billboard.enabled?heroSettings.billboard:undefined;
  const query=(params.q||"").trim().slice(0,120).toLowerCase();
  const filtered=releases.filter(r=>
@@ -30,9 +31,10 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
  const page=chartPage(filtered.length,params.page);
  const entries:ChartEntry[]=filtered.slice(page.offset,page.offset+page.size).map(r=>({
   id:r.id,public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
-  collection:r.collection,has_cover:r.has_cover,votes:r.votes,plays:r.plays,explicit:r.explicit,debut:r.debut,
+  collection:r.collection,has_cover:r.has_cover,votes:r.votes,likes:r.likes,plays:r.plays,explicit:r.explicit,debut:r.debut,
   release_at:r.release_at,position:ranks.get(r.id)!
  }));
+ const {votedIds,likedIds}=entries.length?await billboardSelections(user?.id,entries.map(r=>r.id)):{votedIds:[],likedIds:[]};
  const week=new Date(currentChartWeek()+"T12:00:00+03:00");
  const dateLabel=new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(week);
  const isFiltered=Boolean(params.collection||params.artist||query);
@@ -51,7 +53,7 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
    </div>
   </header>}
   <div className="fc-chart-toolbar">
-   <div className="fc-chart-toolbar-copy"><strong>{isFiltered?"Filtered chart":"This week's rankings"}</strong><span>Discover the music behind the numbers.</span></div>
+   <div className="fc-chart-toolbar-copy"><strong>{isFiltered?"Filtered chart":"This week's rankings"}</strong><span>Listen, vote, like and comment — no account needed.</span></div>
    <form className="fc-chart-search" method="get" action="/billboard">
     <label className="fc-sr-only" htmlFor="fc-chart-q">Search songs or artists</label>
     {params.collection&&<input type="hidden" name="collection" value={params.collection}/>} {params.artist&&<input type="hidden" name="artist" value={params.artist}/>}
@@ -60,7 +62,7 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
    </form>
   </div>
   {isFiltered&&<div className="fc-back-chart"><Link href="/billboard">← Full Billboard</Link></div>}
-  <BillboardChart entries={entries} catalogue={catalogue} savedIds={savedIds} allCount={filtered.length} userId={user?.id} votedIds={votedIds} featured={!isFiltered&&page.number===1}/>
+  <BillboardChart entries={entries} catalogue={catalogue} savedIds={savedIds} allCount={filtered.length} userId={user?.id} votedIds={votedIds} likedIds={likedIds} featured={!isFiltered&&page.number===1}/>
   {page.pages>1&&<nav className="fc-pagination" aria-label="Billboard pages">{page.number>1?<Link prefetch={false} href={chartPageHref(params,page.number-1)}>← Previous</Link>:<span/>}<span>Page {page.number} of {page.pages} · {page.offset+1}–{Math.min(page.offset+page.size,filtered.length)} of {filtered.length}</span>{page.number<page.pages?<Link prefetch={false} href={chartPageHref(params,page.number+1)}>Next →</Link>:<span/>}</nav>}
   <div className="fc-chart-outro"><div><span>YOUR NEXT FAVOURITE</span><h2>Starts with an artist.</h2></div><Link href="/creators">Discover FACKTS artists ↗</Link></div>
  </>;

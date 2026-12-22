@@ -43,7 +43,7 @@
 .fc-podium-text h2{font-size:clamp(19px,2.5vw,33px);line-height:1.1;letter-spacing:-.04em;margin:0 0 8px;overflow-wrap:anywhere}
 .fc-podium-text p{margin:0;color:#c9c9cc;font-size:13px}
 .fc-rank-stats{display:flex;gap:5px;align-items:center;margin-top:13px;color:#ff9b55;font-size:11px;font-weight:800}
-.fc-chart-actions{display:flex;align-items:center;gap:9px;min-width:0}
+.fc-chart-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
 .fc-chart-actions>div{min-width:0}
 .fc-chart-actions :is(button,a){display:inline-flex;justify-content:center;align-items:center;min-height:35px;
  border:1px solid #505054;background:transparent;border-radius:9px;color:#fff;padding:7px 10px;
@@ -173,3 +173,5 @@
 }
 
 .fc-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0;color:#A1A1AA;font-size:12px}.fc-pagination a{min-height:44px;display:inline-flex;align-items:center;padding:10px 15px;border:1px solid #FF6A00;border-radius:9px;color:#FFB077;text-decoration:none;font-weight:700}.fc-chart-loading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}.fc-chart-loading span{display:block;background:#171717;border:1px solid #ffffff14;border-radius:12px;aspect-ratio:1.4}@media(max-width:700px){.fc-pagination{gap:6px}.fc-pagination a{padding:9px}.fc-pagination>span{text-align:center}.fc-chart-loading{grid-template-columns:1fr}.fc-chart-loading span:not(:first-child){display:none}}
+
+#song-comments{scroll-margin-top:90px}
