@@ -19,20 +19,19 @@ function publicPicks(value:unknown):ArtistPick[] {
   return title&&url?[{title:title.slice(0,140),url}]:[];
  }).slice(0,5);
 }
-// A profile must explicitly opt into public visibility and Artist identity.
-// The legacy Joseph Millighan identity is repaired separately; no other
-// professional or uploader is silently relabelled as an artist.
-export async function publicMusicArtists():Promise<MusicArtist[]> {
- const {data,error}=await createAdminClient().from("profiles")
+// The default remains explicit Artist identities for the featured-artist admin.
+ // Discovery can also request public creators, then show only verified performers.
+export async function publicMusicArtists(includePublicCreators=false):Promise<MusicArtist[]> {
+ let query=createAdminClient().from("profiles")
   .select("id,stage_name,nickname,full_name,avatar_url,hero_image_url,bio,epk_tagline,location,skills_genres,creator_types,public_slug,social_links,streaming_links,top_songs,photo_catalog,interview_title,interview_url,achievements")
-  .eq("profile_visibility","public").eq("account_status","active")
-  .contains("creator_types",["Artist"])
-  .order("stage_name",{ascending:true,nullsFirst:false}).limit(150);
+  .eq("profile_visibility","public").eq("account_status","active");
+ if(!includePublicCreators)query=query.contains("creator_types",["Artist"]);
+ const {data,error}=await query.order("stage_name",{ascending:true,nullsFirst:false}).limit(150);
  if(error)throw Error("Artist profiles could not be loaded.");
  return (data||[]).map(person=>{
   const interviewUrl=publicUrl(person.interview_url);
   return {
-   id:person.id,name:person.stage_name||person.nickname||person.full_name||"FACKTS Artist",
+   id:person.id,name:person.stage_name?.trim()||person.nickname?.trim()||"Creator",
    avatar:publicUrl(person.avatar_url),hero:publicUrl(person.hero_image_url),
    bio:person.bio||"",tagline:person.epk_tagline||"",
    location:person.location||"",genres:publicList(person.skills_genres,6),

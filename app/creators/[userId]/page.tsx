@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import AppShell from "../../../components/AppShell";
 import ReleaseAudienceActions from "../../../components/ReleaseAudienceActions";
 import {viewer,chart,publicFollowerCount} from "../../../lib/community";
@@ -34,6 +34,13 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
  let {data:profile}=await admin.from("profiles").select(fields).eq("public_slug",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle();
  if(!profile&&/^[0-9a-f-]{36}$/i.test(handle))({data:profile}=await admin.from("profiles").select(fields).eq("id",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle());
  if(!profile)notFound();
+ const query=await searchParams;
+ if(profile.public_slug&&handle!==profile.public_slug){
+  const next=new URLSearchParams();
+  if(typeof query.tab==="string")next.set("tab",query.tab);
+  if(typeof query.songsPage==="string")next.set("songsPage",query.songsPage);
+  redirect("/creators/"+encodeURIComponent(profile.public_slug)+(next.size?"?"+next.toString():""));
+ }
  const [published,sessionUser]=await Promise.all([chart(),viewer()]);
  const name=creatorDisplayName(profile),verifiedReleases=published.filter(song=>releaseHasArtist(song,profile.id,name));
  const photos=[...new Set(strings(profile.photo_catalog).map(imageUrl).filter(Boolean))].slice(0,5);
@@ -49,7 +56,6 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
  const cataloguePlays=verifiedReleases.length&&verifiedReleases.every(song=>hasPlayCount(song.plays))?verifiedReleases.reduce((sum,song)=>sum+(song.plays??0),0):null;
  const songsPageSize=5;
  const totalSongsPages=Math.max(1,Math.ceil(verifiedReleases.length/songsPageSize));
- const query=await searchParams;
  const tabs=[{key:"music",label:"Music"},{key:"about",label:"About"},...(photos.length?[{key:"photos",label:"Photos"}]:[]),...(interviewUrl?[{key:"interview",label:"Interview"}]:[])];
  const activeTab=typeof query.tab==="string"&&tabs.some(tab=>tab.key===query.tab)?query.tab:"music";
  const requestedPage=typeof query.songsPage==="string"?Number(query.songsPage):1;

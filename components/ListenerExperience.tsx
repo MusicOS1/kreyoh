@@ -6,6 +6,7 @@ import {creditedToArtist,releaseHasArtist} from '../lib/releaseArtistMatch';
 import type {FanHeroConfig,FanHeroArea} from '../lib/fanHeroConfig';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import {useListening} from './ListeningProvider';
 import {readPreference,writePreference} from '../lib/listeningState';
 import './streaming/streaming.css';
@@ -22,8 +23,10 @@ import {moveQueueTrack} from '../lib/playerQueue';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
 type Release={public_slug?:string|null;attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;collection:string;description?:string;has_cover:boolean;release_at:string;votes:number;genre?:string};
 type Item={kind:string;item_id:string;label:string;track_ids:string[];updated_at:string};
-export default function ListenerExperience({releases,userId,name,initialTab='For You',initialLibrary=[],votedIds=[],unread=0,editorial=[],loadWarning,heroSettings,artistsDirectory=[],followedCreators=[],featuredArtistId="",showFanNav=true}:{releases:Release[];userId?:string;name?:string;initialTab?:string;initialLibrary?:Item[];votedIds?:string[];unread?:number;editorial?:DiscoveryItem[];loadWarning?:string;heroSettings?:Record<FanHeroArea,FanHeroConfig>;artistsDirectory?:MusicArtist[];followedCreators?:{id:string;name:string}[];featuredArtistId?:string;showFanNav?:boolean}){
- const[tab,setTab]=useState(initialTab),[artistFocusId,setArtistFocusId]=useState<string|null>(null),[query,setQuery]=useState(''),[library,setLibrary]=useState(initialLibrary),[notice,setNotice]=useState(''),[pendingItems,setPendingItems]=useState<Set<string>>(()=>new Set()),[playlistName,setPlaylistName]=useState(''),[playlistId,setPlaylistId]=useState('');
+export default function ListenerExperience({releases,userId,name,initialTab='For You',initialLibrary=[],votedIds=[],unread=0,editorial=[],loadWarning,heroSettings,artistsDirectory:publicProfiles=[],followedCreators=[],featuredArtistId="",showFanNav=true}:{releases:Release[];userId?:string;name?:string;initialTab?:string;initialLibrary?:Item[];votedIds?:string[];unread?:number;editorial?:DiscoveryItem[];loadWarning?:string;heroSettings?:Record<FanHeroArea,FanHeroConfig>;artistsDirectory?:MusicArtist[];followedCreators?:{id:string;name:string}[];featuredArtistId?:string;showFanNav?:boolean}){
+ const router=useRouter();
+ const artistsDirectory=useMemo(()=>publicProfiles.filter(artist=>artist.roles.includes('Artist')||releases.some(release=>releaseHasArtist(release,artist.id,artist.name))),[publicProfiles,releases]);
+ const[tab,setTab]=useState(initialTab),[query,setQuery]=useState(''),[library,setLibrary]=useState(initialLibrary),[notice,setNotice]=useState(''),[pendingItems,setPendingItems]=useState<Set<string>>(()=>new Set()),[playlistName,setPlaylistName]=useState(''),[playlistId,setPlaylistId]=useState('');
  const [visibleCount,setVisibleCount]=useState(20);
  const [creatingPlaylist,setCreatingPlaylist]=useState(false),[itemNotices,setItemNotices]=useState<Record<string,string>>({});
  const playlistCreation=useRef(false);
@@ -49,11 +52,13 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const spotlightArtist=useMemo(()=>artistsDirectory.find(artist=>artist.id===featuredArtistId)||
   artistsDirectory.find(artist=>(artist.hero||artist.avatar)&&releases.some(release=>releaseHasArtist(release,artist.id,artist.name)))||
   artistsDirectory.find(artist=>artist.hero||artist.avatar)||null,[artistsDirectory,releases,featuredArtistId]);
- const publicArtistById=useMemo(()=>new Map(artistsDirectory.map(artist=>[artist.id,artist])),[artistsDirectory]);
- const followedCreatorById=useMemo(()=>new Map([...artistsDirectory,...followedCreators].map(artist=>[artist.id,artist])),[artistsDirectory,followedCreators]);
- const publicArtistIds=new Set(publicArtistById.keys());
- const isVerifiedArtistRelease=(release:Release)=>{const artist=publicArtistById.get(release.attributed_artist_profile_id||release.artist_id);return Boolean(artist&&releaseHasArtist(release,artist.id,artist.name));};
- function openArtist(id:string){if(!publicArtistIds.has(id))return;setArtistFocusId(id);setTab('Artists');setQuery('');}
+ const publicArtistById=useMemo(()=>new Map(publicProfiles.map(artist=>[artist.id,artist])),[publicProfiles]);
+ const followedCreatorById=useMemo(()=>new Map([...publicProfiles,...followedCreators].map(artist=>[artist.id,artist])),[publicProfiles,followedCreators]);
+ const verifiedArtistForRelease=(release:Release)=>{
+  const artist=publicArtistById.get(release.attributed_artist_profile_id||release.artist_id);
+  return artist&&releaseHasArtist(release,artist.id,artist.name)?artist:null;
+ };
+ function openArtist(id:string){const artist=publicArtistById.get(id);if(artist)router.push('/creators/'+encodeURIComponent(artist.slug||artist.id));}
  const lists=library.filter(x=>x.kind==='playlist');
  const collections=useMemo(()=>Array.from(new Map(releases.filter(r=>r.collection).map(r=>[`${r.artist_id}:${r.collection}`,{id:`${r.artist_id}:${r.collection}`,name:r.collection,artist:r.artist_name,songs:releases.filter(x=>x.artist_id===r.artist_id&&x.collection===r.collection)}])).values()),[releases]);
  const activeList=lists.find(x=>x.item_id===playlistId);
@@ -131,7 +136,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  function play(r:Release){playById(r.id);}
  async function remember(id:string){if(!userId||remembered.current.has(id))return;remembered.current.add(id);try{const result=await backgroundInteraction<{ok:boolean}>('library',{kind:'recent',id,enabled:true});if(result.ok)setLibrary(old=>[{kind:'recent',item_id:id,label:'',track_ids:[],updated_at:new Date().toISOString()},...old.filter(x=>x.kind!=='recent'||x.item_id!==id)]);else remembered.current.delete(id);}catch{remembered.current.delete(id);}}
  const tabs=userId?['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played']:['For You','Artists','Albums & EPs','Shows','Billboard'];
- const selectTab=(value:string)=>{if(value==="Billboard"){window.location.assign("/billboard");return;}setTab(value);setQuery('');setArtistFocusId(null);};
+ const selectTab=(value:string)=>{if(value==="Billboard"){window.location.assign("/billboard");return;}setTab(value);setQuery('');};
  const recent=library.filter(item=>item.kind==='recent').map(item=>releases.find(release=>release.id===item.item_id)).filter((item):item is Release=>Boolean(item)).slice(0,5);
  const spotlightTracks=spotlightArtist?releases.filter(r=>releaseHasArtist(r,spotlightArtist.id,spotlightArtist.name)).slice(0,4):[];
  const firstSpotlightTrack=spotlightTracks[0];
@@ -148,7 +153,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
     likePending={itemPending("saved",release.id)}
     onLike={()=>void change("saved",release.id,!has("saved",release.id))}
     onPlay={()=>play(release)}
-    onArtist={isVerifiedArtistRelease(release)?()=>openArtist(release.artist_id):undefined}
+    onArtist={verifiedArtistForRelease(release)?()=>openArtist(verifiedArtistForRelease(release)!.id):undefined}
     onSeek={time=>seek(release.id,time)} position={progress.position} duration={progress.duration}
     playlists={lists} playlistPending={id=>itemPending("playlist",id)}
     onAddPlaylist={id=>{const list=lists.find(l=>l.item_id===id);if(list)void change("playlist",id,true,list.label,[...new Set([...list.track_ids,release.id])]);}}
@@ -221,10 +226,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
        {releases.length?trackList([...releases].sort((a,b)=>b.release_at.localeCompare(a.release_at)).slice(0,12)):<p className="fs-empty">Approved releases will appear here once published.</p>}
       </section>
     </div>}
-    {tab==="Artists"&&<div className="fs-main-view">{hero&&<ConfiguredFanHero hero={hero} fallbackImage={featured}/>}<ArtistDiscovery key={artistFocusId||"directory"}
-      initialArtistId={artistFocusId} artists={artistsDirectory} releases={releases} viewerId={userId}
-      following={id=>has("following",id)} followPending={followPending} followNotice={notice}
-      onFollow={id=>void change("following",id,!has("following",id))} onPlay={play}/></div>}
+    {tab==="Artists"&&<div className="fs-main-view">{hero&&<ConfiguredFanHero hero={hero} fallbackImage={featured}/>}<ArtistDiscovery artists={artistsDirectory} releases={releases} onPlay={play}/></div>}
     {tab==="Albums & EPs"&&<div className="fs-main-view">
       {hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<div className="fs-page-heading"><span>THE CATALOGUE</span><h1>Albums &amp; EPs</h1><p>Discover real collections and releases from FACKTS artists.</p></div>}
       {collections.length>0&&<section className="fs-section"><div className="fs-section-heading"><h2>Collections</h2><span>{collections.length} collections</span></div>

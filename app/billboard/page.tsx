@@ -8,6 +8,7 @@ import PublicFooter from "../../components/PublicFooter";
 import BillboardChart,{type ChartEntry} from "../../components/BillboardChart";
 import {billboardSelections} from "../../lib/billboardGuest";
 import {chart,viewer,currentChartWeek} from "../../lib/community";
+import {publicReleaseProfiles} from "../../lib/publicReleaseProfiles";
 import {createAdminClient} from "../../lib/supabase/admin";
 import "./billboard.css";
 
@@ -29,12 +30,22 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
   (!query||[r.title,r.artist_name,r.collection||""].join(" ").toLowerCase().includes(query)));
  const ranks=new Map(releases.map((r,index)=>[r.id,index+1]));
  const page=chartPage(filtered.length,params.page);
- const entries:ChartEntry[]=filtered.slice(page.offset,page.offset+page.size).map(r=>({
-  id:r.id,public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,
+ const visible=filtered.slice(page.offset,page.offset+page.size);
+ const [selections,profileLinks]=await Promise.all([
+  visible.length?billboardSelections(user?.id,visible.map(r=>r.id)):Promise.resolve({votedIds:[],likedIds:[]}),
+  (async()=>{
+   if(!visible.length)return new Map();
+   // Only hydrate performer links for the currently visible page, preserving the summary chart path.
+   const {data}=await createAdminClient().from("music_weekly_chart").select("*").in("id",visible.map(r=>r.id));
+   return publicReleaseProfiles(data||visible);
+  })()
+ ]);
+ const {votedIds,likedIds}=selections;
+ const entries:ChartEntry[]=visible.map(r=>({
+  id:r.id,public_slug:r.public_slug,artist_id:r.artist_id,title:r.title,artist_name:r.artist_name,artistProfileHref:profileLinks.get(r.id)?.primary?.href,
   collection:r.collection,has_cover:r.has_cover,votes:r.votes,likes:r.likes,plays:r.plays,explicit:r.explicit,debut:r.debut,
   release_at:r.release_at,position:ranks.get(r.id)!
  }));
- const {votedIds,likedIds}=entries.length?await billboardSelections(user?.id,entries.map(r=>r.id)):{votedIds:[],likedIds:[]};
  const week=new Date(currentChartWeek()+"T12:00:00+03:00");
  const dateLabel=new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(week);
  const isFiltered=Boolean(params.collection||params.artist||query);

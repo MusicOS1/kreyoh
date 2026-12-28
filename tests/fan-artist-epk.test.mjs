@@ -2,35 +2,39 @@ import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import ts from "typescript";
-const source=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("public artist discovery and model preserve valid TS/TSX syntax",()=>{
- for(const file of ["components/ArtistDiscovery.tsx","lib/musicArtists.ts","lib/musicArtistsTypes.ts"]){
-  const parsed=ts.createSourceFile(file,source(file),ts.ScriptTarget.Latest,true,file.endsWith("tsx")?ts.ScriptKind.TSX:ts.ScriptKind.TS);
-  assert.deepEqual(parsed.parseDiagnostics.map(x=>x.messageText),[],file);
+const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("one public creator route is used by discovery, fan links and Billboard",()=>{
+ const directory=source("components/ArtistDiscovery.tsx"),listener=source("components/ListenerExperience.tsx"),profile=source("app/creators/[userId]/page.tsx");
+ assert.match(directory,/href="\/creators\/"\+encodeURIComponent/);
+ assert.doesNotMatch(directory,/setSelected|MixtapeArtistStage|Open full profile|fm-artist-detail/);
+ assert.match(listener,/router\.push\('\/creators\/'\+encodeURIComponent/);
+ assert.match(listener,/verifiedArtistForRelease\(release\)!\.id/);
+ assert.match(profile,/redirect\("\/creators\/"\+encodeURIComponent/);
+ assert.match(profile,/epk-section-tabs/);
+ assert.match(source("components/BillboardChart.tsx"),/href=\{r\.artistProfileHref\}/);
+ assert.match(source("app/billboard/[releaseId]/page.tsx"),/href=\{primary\.href\}/);
+});
+test("unlinked catalogue tracks are playable but never shown as a second profile",()=>{
+ const directory=source("components/ArtistDiscovery.tsx");
+ assert.match(directory,/releaseHasArtist\(release,artist\.id,artist\.name\)/);
+ assert.match(directory,/Unlinked catalogue releases/);
+ assert.match(directory,/onPlay\(release\)/);
+ assert.doesNotMatch(directory,/catalogueOnly|onFollow\(/);
+});
+test("public creator mapping retains verified role, visibility and release attribution",()=>{
+ const model=source("lib/musicArtists.ts");
+ assert.match(model,/eq\("profile_visibility","public"\)/);
+ assert.match(model,/eq\("account_status","active"\)/);
+ assert.match(model,/if\(!includePublicCreators\)query=query\.contains\("creator_types",\["Artist"\]\)/);
+ assert.match(source("components/ListenerExperience.tsx"),/artist\.roles\.includes\('Artist'\)\|\|releases\.some/);
+ for(const p of ["app/fan/page.tsx","components/ecosystem/PublicMusicPage.tsx"])assert.match(source(p),/publicMusicArtists\(true\)/);
+ const links=source("lib/publicReleaseProfiles.ts");
+ assert.match(links,/eq\("credit_verified",true\)/);
+ assert.match(links,/releaseHasArtist\(release,main\.id,main\.name\)/);
+});
+test("updated profile and discovery modules parse",()=>{
+ for(const path of ["components/ArtistDiscovery.tsx","components/ListenerExperience.tsx","lib/musicArtists.ts","lib/publicReleaseProfiles.ts","app/creators/[userId]/page.tsx","app/billboard/[releaseId]/page.tsx","app/billboard/page.tsx"]){
+  const file=ts.createSourceFile(path,source(path),ts.ScriptTarget.Latest,true,path.endsWith(".tsx")?ts.ScriptKind.TSX:ts.ScriptKind.TS);
+  assert.equal(file.parseDiagnostics.length,0,path);
  }
-});
-test("fan-facing artist pages surface public story, picks, photos, interview and links",()=>{
- const m=source("lib/musicArtists.ts"),view=source("components/ArtistDiscovery.tsx");
- for(const field of ["top_songs","photo_catalog","interview_title","interview_url","social_links","streaming_links","achievements"])assert.ok(m.includes(field),field);
- for(const tag of ["fan-artist-music","fan-artist-story","fan-artist-picks","fan-artist-gallery","fan-artist-interview","fan-artist-highlights"])assert.ok(view.includes(tag),tag);
- assert.match(view,/onFollow\(selectedArtist\.id\)/);
- assert.match(view,/onPlay\(release\)/);
- assert.match(view,/releaseHasArtist\(release,artist\.id,artist\.name\)/);
- assert.match(m,/\.contains\("creator_types",\["Artist"\]\)/);
-});
-test("public artist links are validated and artist picks never become automatic performer credits",()=>{
- const m=source("lib/musicArtists.ts"),view=source("components/ArtistDiscovery.tsx");
- assert.match(m,/\["https:","http:"\]/);
- assert.match(view,/These are not automatically counted as their own releases/);
- assert.match(view,/No verified FACKTS releases/);
-});
-
-test("fan spotlight renders a portrait and readable responsive primary and secondary actions",()=>{
- const stage=source("components/ArtistDiscovery.tsx"),styles=source("components/streaming/streaming.css");
- assert.match(stage,/portrait=\{selectedArtist\.avatar\|\|selectedArtist\.hero\}/);
- assert.match(styles,/\.fm-fan-artist-detail \.mx-artist-stage \.mx-stage-actions > \.mx-stage-profile-link\{/);
- assert.match(styles,/background:#202020!important/);
- assert.match(styles,/text-decoration:none!important/);
- assert.match(styles,/flex-wrap:wrap/);
- assert.match(styles,/@media\(max-width:520px\)/);
 });

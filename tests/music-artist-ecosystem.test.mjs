@@ -19,15 +19,15 @@ test("unified artist listening and routes parse as TypeScript/TSX",()=>{
   assert.equal(file.parseDiagnostics.length,0,name+": "+file.parseDiagnostics.map(d=>d.messageText).join("; "));
  }
 });
-test("fans browse artists, play and follow without leaving the current audio tree",()=>{
+test("fans browse canonical artist profiles without leaving the current audio tree",()=>{
  const experience=read("components/ListenerExperience.tsx");
  const discovery=read("components/ArtistDiscovery.tsx");
  assert.match(experience,/tab==="Artists"&&<div className="fs-main-view">\{hero&&<ConfiguredFanHero[\s\S]*?<ArtistDiscovery/);
  assert.match(experience,/onPlay=\{play\}/);
  assert.match(read("components/ListeningProvider.tsx"),/started&&queue\.length>0/);
- assert.match(discovery,/onFollow\(selectedArtist\.id\)/);
+ assert.match(experience,/router\.push\(\x27\/creators\/\x27\+encodeURIComponent/);
  assert.match(discovery,/onPlay\(release\)/);
- assert.match(discovery,/catalogueOnly/);
+ assert.match(discovery,/Unlinked catalogue releases/);
 });
 test("only explicitly public artist profiles can be used for rich discovery",()=>{
  const model=read("lib/musicArtists.ts");
@@ -61,5 +61,5 @@ test("release artist identity is not confused with a multi-artist uploader",asyn
  assert.equal(creditedToArtist("Artist Two","Joe Millz"),false);
  assert.equal(creditedToArtist("Fackts Music","Joe Millz"),false);
  const component=read("components/ListenerExperience.tsx");
- assert.match(component,/isVerifiedArtistRelease\(r\)/);
+ assert.match(component,/verifiedArtistForRelease\(release\)/);
 });
