@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useListening} from './ListeningProvider';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
 type Playlist={item_id:string;label:string;track_ids:string[]};
-export default function ReleaseAudienceActions({releaseId,artistId,userId,saved=false,following=false,playlists=[],listenOnly=false,variant,artistName,profilePath,releaseTitle,followerCount=null,cataloguePlays=null,allowFollow=true}:{releaseId?:string;artistId:string;userId?:string;saved?:boolean;following?:boolean;playlists?:Playlist[];listenOnly?:boolean;variant?:'artistHero'|'artistTrack';artistName?:string;profilePath?:string;releaseTitle?:string;followerCount?:number|null;cataloguePlays?:number|null;allowFollow?:boolean}){
+export default function ReleaseAudienceActions({releaseId,artistId,userId,saved=false,following=false,playlists=[],listenOnly=false,variant,artistName,profilePath,supportHref,releaseTitle,followerCount=null,cataloguePlays=null,allowFollow=true}:{releaseId?:string;artistId:string;userId?:string;saved?:boolean;following?:boolean;playlists?:Playlist[];listenOnly?:boolean;variant?:'artistHero'|'artistTrack';artistName?:string;profilePath?:string;supportHref?:string;releaseTitle?:string;followerCount?:number|null;cataloguePlays?:number|null;allowFollow?:boolean}){
  const [followers,setFollowers]=useState(followerCount);
  useEffect(()=>{setFollowers(followerCount);},[followerCount,artistId]);
  const {play}=useListening();const [isSaved,setSaved]=useState(saved),[isFollowing,setFollowing]=useState(following),[playlist,setPlaylist]=useState(''),[pending,setPending]=useState<string[]>([]),[notice,setNotice]=useState('');const lock=useRef(new Set<string>());
@@ -32,6 +32,7 @@ export default function ReleaseAudienceActions({releaseId,artistId,userId,saved=
   <div className="epk-hero-actions">
   {releaseId&&<button className="epk-primary-action" type="button" aria-label="Play music" title="Play music" onClick={()=>play(releaseId)}><span className="epk-play-icon" aria-hidden="true"/></button>}
   {allowFollow&&userId!==artistId&&(userId?<button className="epk-follow-action" type="button" disabled={pending.includes('following')} aria-pressed={isFollowing} onClick={()=>void change('following')}><span aria-hidden="true">{isFollowing?'✓':'+'}</span>{isFollowing?'Following':'Follow'}</button>:<Link className="epk-follow-action" href={'/login?next='+encodeURIComponent(profilePath||'/creators/'+artistId)}><span aria-hidden="true">+</span>Follow</Link>)}
+  {supportHref&&<Link className="epk-support-action" href={supportHref} scroll={false}>Support</Link>}
   {profilePath&&<button className="epk-share-action" type="button" aria-label="Share artist profile" onClick={()=>void shareProfile()}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/></svg></button>}
   {notice&&<small className="epk-action-notice" role="status">{notice.startsWith('https://')?<a href={notice}>{notice}</a>:notice}</small>}
  </div></>;

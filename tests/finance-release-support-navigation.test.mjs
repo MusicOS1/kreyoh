@@ -35,7 +35,8 @@ test("non-admin payments screen provides project guidance, not arbitrary invoice
 test("public release support uses existing social actions and creates no unapproved charge",()=>{
  const release=read("app/billboard/[releaseId]/page.tsx");
  const submit=read("app/billboard/submit/page.tsx");
- assert.ok(release.includes('<FanPaymentPoint artistName={r.artist_name} kind="release" targetId={r.id}/>'));
+ assert.match(release,/fan-support\?release=/);
+ assert.doesNotMatch(release,/<FanPaymentPoint/);
  assert.match(read("components/FanPaymentPoint.tsx"),/getSupportTarget/);
  assert.match(submit,/One-time fan support/);
  assert.match(submit,/Open release & share/);

@@ -38,7 +38,8 @@ test("Public fan support uses server-verified targets without per-payment Financ
  assert.match(read("lib/publicPaymentCheckout.ts"),/target.project_id/);
  assert.match(read("lib/fanSupportTargets.ts"),/PUBLIC_SUPPORT_TERMS/);
  assert.match(read("app/creators/[userId]/page.tsx"),/<FanPaymentPoint artistName=\{name\} targetId=\{profile.id\}/);
- assert.match(read("app/billboard/[releaseId]/page.tsx"),/targetId=\{r.id\}/);
+ assert.match(read("app/billboard/[releaseId]/page.tsx"),/fan-support\?release=/);
+ assert.match(read("app/fan-support/page.tsx"),/kind="release" targetId=\{release\}/);
 });
 test("All new TS/TSX files parse cleanly",()=>{
  for(const p of ["app/finance-office/(portal)/fan-payments/page.tsx","app/fan-support/page.tsx",

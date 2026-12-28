@@ -14,11 +14,13 @@ export default function FanSupportCheckout({kind,targetId,terms}:{kind:"artist"|
    window.location.assign(url.href);
   }catch(err){setError(err instanceof Error?err.message:"Payment unavailable.");setBusy(false);}
  }
- return <form className={styles.form} onSubmit={pay}>
+ return <form className={`${styles.form} ${styles.compactForm}`} onSubmit={pay}>
   <PaymentAmountPicker disabled={busy}/>
   <label>Email for your receipt<input type="email" name="email" required maxLength={254} disabled={busy} autoComplete="email"/></label>
-  <p>{terms}</p><p>One-time support. FACKTS Music collects and records this contribution against the named target.</p>
-  <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" name="agreed" value="yes" required disabled={busy}/> I agree to the support terms.</label>
+  <div className={styles.consentBlock}>
+   <label className={styles.consent}><input type="checkbox" name="agreed" value="yes" required disabled={busy}/><span>I agree to the support terms.</span></label>
+   <details className={styles.termsDetails}><summary>One-time payment · no automatic artist payout. View terms</summary><p>{terms}</p></details>
+  </div>
   <button className={styles.primary} disabled={busy}>{busy?"Opening checkout…":"Pay with M-PESA"}</button>
   {error&&<p role="alert">{error}</p>}
  </form>;
