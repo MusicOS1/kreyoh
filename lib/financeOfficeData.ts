@@ -64,7 +64,7 @@ export async function loadFinanceOfficeData(scope:"full"|"overview"|"payments"|"
   !includeMovements?empty():readAllRows(()=>db.from("revenue_records").select("id,project_id,revenue_source,amount,currency,payment_status,received_date,expected_date,created_at,notes").order("id")),
   !includeMovements?empty():readAllRows(()=>db.from("project_membership_transactions").select("id,account_id,project_id,member_user_id,transaction_code,amount,currency,status,transaction_date,payment_period,created_at").order("id")),
   !includeMovements?empty():readAllRows(()=>db.from("project_expenses").select("id,project_id,category,amount,currency,payment_status,expense_date,created_at").order("id")),
-  !includeInvoices?empty():readAllRows(()=>db.from("project_payment_invoices").select("id,project_id,public_token,purpose,description,amount_kes,status,payer_email,created_at,paid_at").order("id")),
+  !includeInvoices?empty():readAllRows(()=>db.from("project_payment_invoices").select("id,project_id,public_token,purpose,description,amount_kes,status,payer_email,created_at,paid_at,public_self_service,allocation_pending").order("id")),
   !includeBooks?empty():db.from("finance_books").select("id,slug,name,description").in("slug",FINANCE_BOOKS.map(b=>b.slug))
  ]);
  const error=projects.error||revenues.error||memberships.error||expenses.error||invoices.error;

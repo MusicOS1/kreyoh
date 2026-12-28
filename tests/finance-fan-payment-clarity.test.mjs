@@ -23,7 +23,7 @@ test("Third Culture members render complete mobile cards and clear missing recor
  assert.match(css,/overflow-wrap:anywhere/);
  assert.match(members,/href=\{"\/finance-office\/members\/"\+m.userId\}/);
 });
-test("Fan support uses a verified Finance target and server checkout",()=>{
+test("Public fan support uses server-verified targets without per-payment Finance approval",()=>{
  const nav=read("components/FinancePortalShell.tsx");
  const financial=read("app/finance-office/(portal)/fan-payments/page.tsx");
  const point=read("components/FanPaymentPoint.tsx");
@@ -34,7 +34,9 @@ test("Fan support uses a verified Finance target and server checkout",()=>{
  assert.match(point,/getSupportTarget/);
  assert.match(point,/FanSupportCheckout/);
  assert.match(checkout,/validPaymentAmount/);
- assert.match(checkout,/target.project_id/);
+ assert.match(checkout,/issuePublicCheckout/);
+ assert.match(read("lib/publicPaymentCheckout.ts"),/target.project_id/);
+ assert.match(read("lib/fanSupportTargets.ts"),/PUBLIC_SUPPORT_TERMS/);
  assert.match(read("app/creators/[userId]/page.tsx"),/<FanPaymentPoint artistName=\{name\} targetId=\{profile.id\}/);
  assert.match(read("app/billboard/[releaseId]/page.tsx"),/targetId=\{r.id\}/);
 });

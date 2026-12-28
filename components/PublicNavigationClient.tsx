@@ -18,7 +18,7 @@ const displayFont = localFont({src:'../public/fonts/SoraVariable.ttf',variable:'
 const links = [
   ['About', '/about'], ['How It Works', '/#how-it-works'],
   ['Creators', '/creators'], ['Explore Music', '/listen'],
-  ['Partners', '/partner'], ['Contact', '/contact'],
+  ['Partners', '/partner'], ['Pay', '/pay'], ['Contact', '/contact'],
 ] as const;
 const musicLinks = [
   { title: 'Discover music', copy: 'Independent releases. Your next favourite.', href: '/listen', icon: MusicIcon },

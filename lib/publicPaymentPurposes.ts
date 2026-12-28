@@ -1,0 +1,7 @@
+// One-time public collections only. No recurring subscription or third-party payout.
+export const PUBLIC_PAYMENT_PURPOSES=[
+ ["platform_access","Platform service fee"],["artist_onboarding","Artist onboarding"],["artist_service","Artist services"],["recording_session","Recording session"],["production_service","Production service"],["mix_mastering","Mixing / mastering"],["camera_hire","Camera hire"],["set_design","Studio set design"],["project_contribution","Project contribution"],["sponsorship","Sponsorship / partnership"],["commercial_opportunity","Contracted commercial service"],["licensing","Licensing / distribution service"],["other_approved","Other agreed service"]
+] as const;
+export const publicPaymentPurpose=(value:string)=>PUBLIC_PAYMENT_PURPOSES.find(([id])=>id===value);
+export const PUBLIC_PAYMENT_TERMS="This is a one-time payment to FACKTS Music. Enter the amount and an accurate service or project reference. Payment does not automatically book a service, activate a subscription or transfer money to an artist. Contact FACKTS Music for service fulfilment, payment queries or refunds.";
+export const PUBLIC_SUPPORT_TERMS="This is a one-time contribution to FACKTS Music for the named artist or release. The verified receipt is attributed to that target; any allocation is reconciled separately. No direct or automatic artist payout is promised. Contact FACKTS Music for payment queries or refunds.";
