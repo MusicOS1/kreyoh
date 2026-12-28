@@ -16,8 +16,7 @@ export default function PublicPaymentCheckout({enabled,mode}:{enabled:boolean;mo
  <label>What are you paying for?<input name="description" placeholder="Service, artist or payment reference" minLength={3} maxLength={180} required disabled={!enabled||busy}/></label>
  {purpose==="project_contribution"&&<label>Project code (optional)<input name="project_code" maxLength={60} disabled={!enabled||busy}/><small>If no matching project is found, the receipt will be reconciled later.</small></label>}
  <label>Email for your receipt<input type="email" name="email" required maxLength={254} autoComplete="email" disabled={!enabled||busy}/></label>
- <p className={styles.note}>{PUBLIC_PAYMENT_TERMS}</p>
- <label style={{display:"flex",flexDirection:"row",alignItems:"center"}}><input type="checkbox" name="agreed" value="yes" required disabled={!enabled||busy} style={{width:18,minHeight:18}}/> I agree to the payment terms.</label>
+ <div className={styles.consentBlock}><label className={styles.consent}><input type="checkbox" name="agreed" value="yes" required disabled={!enabled||busy}/><span>I agree to the payment terms.</span></label><details className={styles.termsDetails}><summary>One-time payment · not a subscription. View terms</summary><p>{PUBLIC_PAYMENT_TERMS}</p></details></div>
  {mode==="test"&&<p className={styles.testBadge}>TEST MODE — no real money</p>}
  {!enabled&&<p role="status">Checkout is currently unavailable.</p>}
  <button type="submit" className={styles.primary} disabled={!enabled||busy}>{busy?"Opening secure checkout…":"Pay with M-PESA"}</button>
