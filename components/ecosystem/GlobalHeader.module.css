@@ -211,6 +211,7 @@
 }
 .secondary {
   display: flex;
+  flex-wrap: wrap;
   border-top: 1px solid #ffffff10;
   margin-top: 12px;
   padding-top: 8px;

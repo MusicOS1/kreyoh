@@ -13,6 +13,7 @@ const PUBLIC_ROUTES = [
   "/",
   "/about",
   "/android",
+  "/ios",
   "/listen",
   "/privacy",
   "/terms",

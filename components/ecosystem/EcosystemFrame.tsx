@@ -12,6 +12,7 @@ import {
   type WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './EcosystemFrame.module.css';
+import AppleInstallLink from '../AppleInstallLink';
 import {useAndroidDownloadVisibility,markAndroidDownloadRequested} from '../useAndroidDownloadVisibility';
 export default function EcosystemFrame({
   identity,
@@ -155,6 +156,7 @@ export default function EcosystemFrame({
         )}
       </div>
       {showAndroidDownload&&<a href={ANDROID_APK_URL} onClick={()=>{markAndroidDownloadRequested();setOpen(false);}} className={styles.listen}>↓ Get the Android app</a>}
+       <AppleInstallLink className={styles.listen} onClick={()=>setOpen(false)}>↓ Get the Apple web app</AppleInstallLink>
       <Link prefetch={false} href="/fan" className={styles.listen}>
         ♫ Back to listening <span>↗</span>
       </Link>

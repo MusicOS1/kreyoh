@@ -17,6 +17,7 @@ import type {
   WorkspaceKind,
 } from '../../lib/workspaceExperience';
 import styles from './GlobalHeader.module.css';
+import AppleInstallLink from '../AppleInstallLink';
 import {useAndroidDownloadVisibility,useEmbeddedAndroid,markAndroidDownloadRequested} from '../useAndroidDownloadVisibility';
 export default function GlobalHeader({
   identity: initialIdentity = null,
@@ -231,6 +232,7 @@ export default function GlobalHeader({
                     <Link prefetch={false} href="/settings">Settings</Link>
                     <Link prefetch={false} href="/help">Help</Link>
                     {showAndroidDownload&&<a href={ANDROID_APK_URL} onClick={()=>{markAndroidDownloadRequested();setOpen(false);}}>Download Android App</a>}
+                     <AppleInstallLink onClick={()=>setOpen(false)}>Download for Apple (Web app)</AppleInstallLink>
                   </div>
                   {!embeddedAndroid && !installed && (
                     <button
