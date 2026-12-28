@@ -1,46 +1,36 @@
 import Link from "next/link";
 import {requireControlRoomPermission} from "../../../../lib/controlRoom";
+import {createAdminClient} from "../../../../lib/supabase/admin";
+import {financeWritesEnabled} from "../../../../lib/financeBackoffice";
+import {supportCheckoutEnabled} from "../../../../lib/fanSupportTargets";
+import {configureSupportTarget,disableSupportTarget} from "./actions";
 import styles from "../../financeUi.module.css";
-
-const channels=[
- {title:"Fan subscriptions",where:"Fan account / listening experience",description:"A fan subscribes to an approved FACKTS Music plan. No price, recurring charge or subscription access is live."},
- {title:"Support an artist",where:"Public artist profile",description:"A fan chooses an approved one-time contribution. Artist attribution and the agreed share must be recorded before checkout can be enabled."},
- {title:"Support a release",where:"Public song or album page",description:"A fan supports a named public release. Payments will require a fixed purpose and server-verified receipt."},
-];
 export default async function FanPayments(){
  await requireControlRoomPermission("finance");
+ const db=createAdminClient();
+ const [targets,projects,artists,releases]=await Promise.all([
+ db.from("fan_support_targets").select("*").order("updated_at",{ascending:false}),
+ db.from("projects").select("id,name").eq("status","active").order("name"),
+ db.from("profiles").select("id,stage_name,nickname").eq("profile_visibility","public").eq("account_status","active").order("stage_name").limit(500),
+ db.from("music_weekly_chart").select("id,title,artist_name").order("title").limit(500)
+ ]);
+ const ready=!targets.error,enabled=ready&&financeWritesEnabled();
  return <main className={styles.root}>
-  <header className={styles.head}>
-   <div><span className={styles.eyebrow}>FINANCE OFFICE / FAN PAYMENTS</span>
-    <h1>Fan payment points</h1>
-    <p>Planned fan subscription and artist-support payments for the FACKTS Music platform, separate from studio and project-service invoices and the Third Culture partner engagement.</p></div>
-   <div className={styles.pills}><Link href="/finance-office/platform" className={styles.buttonSecondary}>FACKTS business finances</Link><Link href="/finance-office/payment-requests" className={styles.button}>Payment request templates</Link><Link href="/finance-office/payments" className={styles.buttonSecondary}>Service payment links</Link></div>
-  </header>
-  <div className={styles.note} role="status"><strong>Not taking fan payments yet.</strong> No dedicated verified fan-payment ledger or subscriptions are active. Nothing on this page collects money or counts ordinary project-service receipts as fan support.</div>
-  <div className={styles.grid4}>
-   <article className={styles.stat}><small>Fan payment services</small><strong>0 live</strong><span>Three planned entry points, none enabled</span></article>
-   <article className={styles.stat}><small>Fan revenue</small><strong>Not tracked</strong><span>No verified dedicated fan-payment records</span></article>
-   <article className={styles.stat}><small>Artist payouts</small><strong>Not enabled</strong><span>Requires agreed splits and verified payee accounts</span></article>
-   <article className={styles.stat}><small>Payment links</small><strong>Not issued</strong><span>Fan-specific checkout is not configured</span></article>
-  </div>
-  <section className={styles.panel}>
-   <div className={styles.panelTop}><h2>Where fans would pay</h2><Link href="/fan-support">View public fan experience</Link></div>
-   <div className={styles.grid2}>{channels.map(channel=><article className={styles.stat} key={channel.title}>
-    <small>{channel.where}</small>
-    <strong style={{fontSize:19}}>{channel.title}</strong>
-    <p>{channel.description}</p>
-    <span className={styles.status}>Coming soon · no charges</span>
-   </article>)}</div>
-  </section>
-  <section className={styles.panel}>
-   <h2>What Finance will manage</h2>
-   <div className={styles.items}>
-    <div className={styles.item}><div><strong>1. Approved prices and purposes</strong><small>No price or donation amount has been assigned by this preview.</small></div><span className={styles.status}>Approval needed</span></div>
-    <div className={styles.item}><div><strong>2. Verified Paystack receipts</strong><small>Only successful payments confirmed on the server will enter the fan ledger.</small></div><span className={styles.status}>Not integrated</span></div>
-    <div className={styles.item}><div><strong>3. Artist and platform shares</strong><small>Allocate to the correct artist/release after the commercial agreement is recorded.</small></div><span className={styles.status}>Rules needed</span></div>
-    <div className={styles.item}><div><strong>4. Refunds, settlement and payouts</strong><small>Keep these separately recorded. A paid checkout is not an artist payout.</small></div><span className={styles.status}>Not integrated</span></div>
-   </div>
-   <div className={styles.note}>Existing Paystack project invoices are for approved studio/production services only. They cannot safely be reused as subscriptions, fan donations or automatic artist disbursements.</div>
-  </section>
+ <header className={styles.head}><div><h1>Fan payment points</h1><p>One-time support: KES 150–20,000. No subscriptions or automatic payouts.</p></div><Link className={styles.button} href="/finance-office/payments">Create payment link</Link></header>
+ {!ready&&<div className={styles.note}>Support routing database setup pending. Public support remains disabled.</div>}
+ <section className={styles.panel}><h2>Enable a beneficiary</h2><p>Choose the artist or release, its correct receiving project, and the approved terms. No automatic artist payout is created.</p>
+ {(["artist","release"] as const).map(kind=><form key={kind} action={configureSupportTarget} className={styles.financeForm}>
+ <input type="hidden" name="kind" value={kind}/>
+ <label>{kind==="artist"?"Artist":"Release"}<select name="target_id" required disabled={!enabled} defaultValue=""><option value="">Choose {kind}</option>{kind==="artist"?(artists.data||[]).map(a=><option key={a.id} value={a.id}>{a.stage_name||a.nickname||a.id}</option>):(releases.data||[]).map(r=><option key={r.id} value={r.id}>{r.title} · {r.artist_name}</option>)}</select></label>
+ <label>Receiving project<select name="project_id" required disabled={!enabled} defaultValue=""><option value="">Choose project</option>{(projects.data||[]).map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+ <label className={styles.formWide}>Approved support and refund terms<textarea name="terms" required minLength={10} maxLength={1000} disabled={!enabled}/></label>
+ <label className={styles.formWide}><input type="checkbox" name="approved" value="yes" required disabled={!enabled}/> Beneficiary, allocation and refund terms verified and approved</label>
+ <button className={styles.button} disabled={!enabled}>Enable {kind} support</button>
+ </form>)}
+ </section>
+ <section className={styles.panel}><h2>Configured payment points</h2>
+ <div className={styles.items}>{(targets.data||[]).map(t=><div className={styles.item} key={t.kind+t.target_id}><div><strong>{t.label}</strong><small>{t.kind} · {(projects.data||[]).find(p=>p.id===t.project_id)?.name||"Inactive project"}</small></div><span className={styles.status}>{t.enabled&&supportCheckoutEnabled(t.kind)?"Enabled":t.enabled?"Checkout disabled":"Paused"}</span>{t.enabled&&<form action={disableSupportTarget}><input type="hidden" name="kind" value={t.kind}/><input type="hidden" name="target_id" value={t.target_id}/><button disabled={!enabled} className={styles.buttonSecondary}>Pause</button></form>}</div>)}</div>
+ {ready&&!targets.data?.length&&<p>No approved payment points configured yet.</p>}
+ <p>Verified support receipts appear in the receiving project's finance records. Disbursements must be reconciled separately.</p><Link href="/fan-support">View public fan support</Link></section>
  </main>;
 }

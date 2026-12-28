@@ -23,30 +23,20 @@ test("Third Culture members render complete mobile cards and clear missing recor
  assert.match(css,/overflow-wrap:anywhere/);
  assert.match(members,/href=\{"\/finance-office\/members\/"\+m.userId\}/);
 });
-test("Finance portal has separate Fan Payments, never reclassifies studio invoices",()=>{
+test("Fan support uses a verified Finance target and server checkout",()=>{
  const nav=read("components/FinancePortalShell.tsx");
  const financial=read("app/finance-office/(portal)/fan-payments/page.tsx");
- const payments=read("app/finance-office/(portal)/payments/page.tsx");
- assert.match(nav,/title:"Fan payments",href:"\/finance-office\/fan-payments"/);
- assert.match(payments,/href="\/finance-office\/fan-payments"/);
- assert.match(financial,/await requireControlRoomPermission\("finance"\)/);
- assert.match(financial,/No dedicated verified fan-payment ledger/);
- assert.match(financial,/0 live/);
- assert.match(financial,/Approved prices and purposes/);
- assert.doesNotMatch(financial,/PaystackCheckout|createPaymentInvoice|createCentralServiceInvoice/);
-});
-test("Artist, release and public fan support explain payment points without enabling charges",()=>{
- const publicPoint=read("components/FanPaymentPoint.tsx");
- const artist=read("app/creators/[userId]/page.tsx");
- const release=read("app/billboard/[releaseId]/page.tsx");
- const fanPage=read("app/fan-support/page.tsx");
- assert.match(publicPoint,/Pay to support · not available yet/);
- assert.match(publicPoint,/href="\/fan-support"/);
- assert.match(publicPoint,/aria-disabled="true"/);
- assert.match(artist,/<FanPaymentPoint artistName=\{name\}/);
- assert.match(release,/<FanPaymentPoint artistName=\{r.artist_name\} kind="release"\/>/);
- assert.match(fanPage,/No fan charges are currently enabled/);
- assert.doesNotMatch(fanPage,/createPaymentInvoice|PaymentCheckout|signInWithPassword/);
+ const point=read("components/FanPaymentPoint.tsx");
+ const checkout=read("app/api/payments/checkout/route.ts");
+ assert.match(nav,/Fan payments/);
+ assert.match(financial,/requireControlRoomPermission/);
+ assert.match(financial,/configureSupportTarget/);
+ assert.match(point,/getSupportTarget/);
+ assert.match(point,/FanSupportCheckout/);
+ assert.match(checkout,/validPaymentAmount/);
+ assert.match(checkout,/target.project_id/);
+ assert.match(read("app/creators/[userId]/page.tsx"),/<FanPaymentPoint artistName=\{name\} targetId=\{profile.id\}/);
+ assert.match(read("app/billboard/[releaseId]/page.tsx"),/targetId=\{r.id\}/);
 });
 test("All new TS/TSX files parse cleanly",()=>{
  for(const p of ["app/finance-office/(portal)/fan-payments/page.tsx","app/fan-support/page.tsx",

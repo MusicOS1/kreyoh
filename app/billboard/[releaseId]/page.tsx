@@ -52,7 +52,7 @@ export default async function Release({params}:{params:Promise<{releaseId:string
  {primary&&<Link href={primary.href}>Artist profile →</Link>}{featured.map(person=><Link key={person.id} href={person.href}>Featuring {person.name}</Link>)}
 
  <section className="community-card"><h2><MusicPlayCount id={r.id} count={plays}/> · <ReleaseVoteCount id={r.id} count={r.votes}/> this week</h2><p className="fc-voting-note">Voting resets Mondays at 00:00 EAT.</p><div className="community-actions"><VoteButton id={r.id} voted={selections.votedIds.includes(r.id)} own={r.artist_id===user?.id} publicBillboard/><BillboardLike id={r.id} liked={selections.likedIds.includes(r.id)} count={Number(r.likes||0)}/><ShareRelease id={r.id} title={r.title} publicSlug={r.public_slug}/>{primary&&<Link href={`/messages/${primary.id}`}>Message the artist</Link>}</div></section>
- <FanPaymentPoint artistName={r.artist_name} kind="release"/>
+ <FanPaymentPoint artistName={r.artist_name} kind="release" targetId={r.id}/>
  <section id="song-comments" className="community-card"><ReleaseComments releaseId={r.id} viewerId={user?.id} initialOpen publicBillboard/></section>
  <section className="community-card"><h2>{projectInfo?"About the project":"About the release"}</h2>
  {projectInfo&&r.collection&&<h3>{r.collection}</h3>}
