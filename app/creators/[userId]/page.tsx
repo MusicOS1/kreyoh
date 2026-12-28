@@ -89,7 +89,7 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
     </div>
   </section>
   <nav className="fm-mixtape-profile-nav epk-section-tabs" aria-label="Artist profile sections">{tabs.map(tab=><Link key={tab.key} href={tabHref(tab.key)} scroll={false} prefetch={false} aria-current={activeTab===tab.key?"page":undefined}>{tab.label}</Link>)}</nav>
-  {activeTab==="music"&&<FanPaymentPoint artistName={name} targetId={profile.id}/>}
+  {activeTab==="music"&&<div style={{order:4}}><FanPaymentPoint artistName={name} targetId={profile.id}/></div>}
   {activeTab==="music"&&<section id="artist-music" className="fm-creator-published panel" aria-label="Official FACKTS releases"><div className="creator-section-heading"><h2>Tracks</h2><span className="epk-track-count">{verifiedReleases.length} {verifiedReleases.length===1?"track":"tracks"}</span></div>
     {verifiedReleases.length?<div className="fm-creator-published-list">{verifiedReleases.slice(songsOffset,songsOffset+songsPageSize).map(renderRelease)}</div>:<p className="fm-creator-empty-releases">No published tracks yet.</p>}
     {totalSongsPages>1&&<nav className="epk-pagination" aria-label="Music catalogue pagination"><span aria-live="polite">Songs {songsOffset+1}–{Math.min(songsOffset+songsPageSize,verifiedReleases.length)} of {verifiedReleases.length}</span><div>{songsPage>1?<Link href={pageHref(songsPage-1)} aria-label="Previous songs page">← Previous</Link>:<span aria-disabled="true">← Previous</span>}<span className="epk-page-count">Page {songsPage} of {totalSongsPages}</span>{songsPage<totalSongsPages?<Link href={pageHref(songsPage+1)} aria-label="Next songs page">Next →</Link>:<span aria-disabled="true">Next →</span>}</div></nav>}

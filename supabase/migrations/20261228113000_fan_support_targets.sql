@@ -15,7 +15,7 @@ revoke all on public.fan_support_targets from public,anon,authenticated;
 grant select,insert,update on public.fan_support_targets to service_role;
 alter table public.project_payment_invoices add column if not exists support_kind text, add column if not exists support_target_id uuid, add column if not exists support_terms text;
 alter table public.project_payment_invoices add constraint payment_support_target_pair check (
- (support_kind is null and support_target_id is null and support_terms is null) or (support_target_id is not null and support_terms is not null and
+ (support_kind is null and support_target_id is null and support_terms is null) or (support_kind is not null and support_target_id is not null and support_terms is not null and
  ((support_kind='artist' and purpose='artist_support') or (support_kind='release' and purpose='release_support')))
 );
 create index if not exists project_payment_invoices_support_idx on public.project_payment_invoices(support_kind,support_target_id,payer_email,created_at);
