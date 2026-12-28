@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {normalizeProjectName,isDuplicateProjectError} from "../../../lib/projectNames";
 import {
   requireControlRoomPermission,
   requireSuperAdmin,
@@ -183,17 +185,20 @@ export async function updateManagedProjectIdentity(fd:FormData) {
   const [coverUrl,heroUrl] = await Promise.all([uploadImage(admin,projectId,cover,"cover"),uploadImage(admin,projectId,hero,"hero")]);
 
   const update:Record<string,unknown> = {
-    name:read(fd,"name"), code:read(fd,"code"), project_type:read(fd,"project_type")||null,
+    name:normalizeProjectName(read(fd,"name")), code:read(fd,"code"), project_type:read(fd,"project_type")||null,
     description:read(fd,"description")||null, status, next_action:read(fd,"next_action")||null,
     start_date:read(fd,"start_date")||null, target_release_date:read(fd,"target_release_date")||null,
     default_beat_capacity:capacity, updated_at:new Date().toISOString(),
   };
-  if (!update.name || !update.code) throw new Error("Project name and code are required.");
+  if (String(update.name).length<3 || String(update.name).length>160 || !update.code) throw new Error("Project name (3–160 characters) and code are required.");
   if (coverUrl) update.artwork_url=coverUrl;
   if (heroUrl) update.hero_image_url=heroUrl;
 
   const { error } = await admin.from("projects").update(update).eq("id",projectId);
-  if (error) throw new Error(error.message);
+  if (error) {
+    if(isDuplicateProjectError(error))redirect("/admin/projects/"+encodeURIComponent(projectId)+"?error="+encodeURIComponent("This account already has a project with that name.")+"#project-lifecycle");
+    throw new Error(error.message);
+  }
 
   await admin.from("platform_events").insert({
     user_id:actor.id,project_id:projectId,
@@ -228,4 +233,26 @@ export async function createManagedProjectTask(fd:FormData) {
   revalidatePath(`/admin/projects/${projectId}`);
   revalidatePath("/tasks");
   revalidatePath("/notifications");
+}
+
+/** Reversible removal. Project records, uploads, memberships and accounting remain intact. */
+export async function setManagedProjectArchived(fd:FormData){
+  const actor=await requireControlRoomPermission("projects");
+  const admin=createAdminClient();
+  const id=read(fd,"project_id"),operation=read(fd,"operation");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!["archive","restore"].includes(operation))throw Error("Choose a valid project.");
+  const path="/admin/projects/"+encodeURIComponent(id);
+  const fail=(message:string)=>redirect(path+"?error="+encodeURIComponent(message)+"#project-lifecycle");
+  if(fd.get("confirm")!=="on")return fail("Confirm the project action first.");
+  const {data:project,error}=await admin.from("projects").select("id,name,status").eq("id",id).maybeSingle();
+  if(error||!project)return fail("Project could not be loaded.");
+  const archive=operation==="archive";
+  if(archive=== (project.status==="archived"))return fail("The project is already in that state.");
+  const status=archive?"archived":"active";
+  const {data:saved,error:saveError}=await admin.from("projects").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("status",project.status).select("id").maybeSingle();
+  if(saveError||!saved)return fail(isDuplicateProjectError(saveError)?"Another active project uses this name. Rename the archived project before restoring it.":"Project status could not be changed. Refresh and try again.");
+  const {error:auditError}=await admin.from("platform_events").insert({user_id:actor.id,project_id:id,event_name:archive?"project_archived":"project_restored",category:"projects",entity_type:"project",entity_id:id,metadata:{previous_status:project.status,status}});
+  if(auditError)console.error("Project lifecycle audit failed",id,auditError.code);
+  for(const url of ["/admin/projects",path,"/admin/users","/projects","/home","/workspace","/production","/my-projects"])revalidatePath(url);
+  redirect(path+"?message="+encodeURIComponent(archive?"Project archived. Music, members and financial records are preserved.":"Project restored to active workspaces.")+"#project-lifecycle");
 }

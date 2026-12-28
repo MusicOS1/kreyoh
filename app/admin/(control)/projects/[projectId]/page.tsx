@@ -1,16 +1,17 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { getControlRoomPermissions, requireControlRoomPermission } from "../../../../../lib/controlRoom";
-import { createManagedProjectTask, setManagedProjectLead, updateManagedProjectIdentity } from "../../projectManagementActions";
+import { createManagedProjectTask, setManagedProjectLead, updateManagedProjectIdentity, setManagedProjectArchived } from "../../projectManagementActions";
 
 const first=(v:any)=>Array.isArray(v)?v[0]:v;
 
-export default async function AdminProjectOverview({params}:{params:Promise<{projectId:string}>}){
+export default async function AdminProjectOverview({params,searchParams}:{params:Promise<{projectId:string}>;searchParams:Promise<{message?:string;error?:string}>}){
   const actor=await requireControlRoomPermission("projects");
   const perms=await getControlRoomPermissions(actor.id);
   const canTasks=perms.includes("all")||perms.includes("tasks");
   const canPeople=perms.includes("all")||perms.includes("people");
   const canReports=perms.includes("all")||perms.includes("reports");
+  const notice=await searchParams;
   const {projectId}=await params; const admin=createAdminClient();
   const [{data:project},{data:events=[]},{data:roles=[]}]=await Promise.all([
     admin.from("projects").select("*,project_members(id,status,user_id,profiles(id,full_name,stage_name,email),member_roles(roles(name))),beats(id,status),tracks(id,status,development_status),studio_sessions(id,status),project_tasks(id,status,assignee_id,title,due_date)").eq("id",projectId).maybeSingle(),
@@ -30,6 +31,17 @@ export default async function AdminProjectOverview({params}:{params:Promise<{pro
       {canReports&&<a className="control-secondary-button" href={`/api/projects/${project.id}/report`} style={{display:"inline-flex",marginTop:"12px"}}>Generate & Download Project Report</a>}
     </section>
 
+    <section id="project-lifecycle" className="control-panel" style={{marginBottom:16}}>
+      <header><div><span className="control-eyebrow">PROJECT MANAGEMENT</span><h2>{project.status==="archived"?"Restore project":"Remove project from active workspaces"}</h2></div><span>{project.status==="archived"?"Archived":"Active portfolio"}</span></header>
+      {notice.error&&<p role="alert" style={{color:"#b52b2b",fontWeight:700}}>{notice.error}</p>}
+      {notice.message&&<p role="status" style={{color:"#278047",fontWeight:700}}>{notice.message}</p>}
+      <p>{project.status==="archived"?"Restore this project to its members’ workspaces. A duplicate name must be resolved first.":"Archive a duplicate or unused project. Members will no longer see it in their active workspace. Tracks, beats, payments, documents and history are preserved."}</p>
+      <form action={setManagedProjectArchived} className="control-profile-add">
+        <input type="hidden" name="project_id" value={project.id}/><input type="hidden" name="operation" value={project.status==="archived"?"restore":"archive"}/>
+        <label style={{flexDirection:"row",alignItems:"center",gap:8}}><input type="checkbox" name="confirm" required style={{minHeight:18,width:18}}/>I confirm this project {project.status==="archived"?"should be restored to active status":"should be archived"}.</label>
+        <button type="submit" style={{alignSelf:"start"}}>{project.status==="archived"?"Restore project":"Archive project"}</button>
+      </form>
+    </section>
     <section className="control-metrics">
       <article><span>Members</span><strong>{members.length}</strong><small>Active access</small></article>
       <article><span>Beats</span><strong>{project.beats?.length||0}</strong><small>Library</small></article>
