@@ -15,6 +15,7 @@ import {songShareMetadata} from '../../../lib/songShareMetadata';
 import '../billboard.css';
 import {billboardSelections} from '../../../lib/billboardGuest';
 import {viewer,uuidPattern} from '../../../lib/community';
+import {publicReleaseProfiles} from '../../../lib/publicReleaseProfiles';
 import {createAdminClient} from '../../../lib/supabase/admin';
 const provisionalIndex=cache(async()=>{const admin=createAdminClient();const {data,error}=await readAllRows(()=>admin.from('music_weekly_chart').select('id,title,artist_name,created_at').order('created_at').order('id'));if(error)throw Error('Release unavailable.');return provisionalReleaseSlugs(data||[]);});
 const getRelease=cache(async(handle:string)=>{
@@ -38,18 +39,19 @@ export default async function Release({params}:{params:Promise<{releaseId:string
  const requested=(await params).releaseId;const canonical=releasePath(r);
  if(r.public_slug&&requested!==r.public_slug)permanentRedirect(canonical);
  const projectInfo=readBulkProjectDescription(r.description);
- const [selections,{data:featured=[]},{data:library=[]},count]=await Promise.all([billboardSelections(user?.id,[r.id]),r.featured_artist_ids?.length?admin.from('profiles').select('id,stage_name,full_name').in('id',r.featured_artist_ids).eq('profile_visibility','public').eq('account_status','active'):{data:[]},user?admin.from('fan_music_library').select('kind,item_id,label,track_ids').eq('user_id',user.id):{data:[]},admin.rpc('public_release_play_counts',{p_release_ids:[r.id]})]);
+ const [selections,profiles,{data:library=[]},count]=await Promise.all([billboardSelections(user?.id,[r.id]),publicReleaseProfiles([r]),user?admin.from('fan_music_library').select('kind,item_id,label,track_ids').eq('user_id',user.id):{data:[]},admin.rpc('public_release_play_counts',{p_release_ids:[r.id]})]);
+ const {primary,featured}=profiles.get(r.id)||{primary:null,featured:[]};
  if(count.error)console.error('release-play-count-unavailable',count.error);
  const plays=count.error?null:Number(count.data?.[0]?.plays||0);
- return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><main className="community-page fm-chart-detail-page"><Link href="/billboard">← FACKTS Billboard</Link><header className="billboard-hero fm-billboard-photo-hero"><img className="fm-billboard-hero-art" src={r.has_cover?`/api/releases/${r.id}/media?kind=cover`:"/branding/fackts-creator-sky.jpg"} alt=""/><span className="eyebrow">{r.debut?'FIRST RELEASE ON FACKTS':'FACKTS MUSIC RELEASE'}</span><h1>{r.title}</h1><p>{r.artist_name}{r.explicit?' · Explicit':''}</p>{r.collection&&<Link href={`/billboard?collection=${encodeURIComponent(r.collection)}&artist=${r.artist_id}`}>{projectInfo?"Project: ":""}{r.collection} · Track {r.track_number}</Link>}
+ return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><main className="community-page fm-chart-detail-page"><Link href="/billboard">← FACKTS Billboard</Link><header className="billboard-hero fm-billboard-photo-hero"><img className="fm-billboard-hero-art" src={r.has_cover?`/api/releases/${r.id}/media?kind=cover`:"/branding/fackts-creator-sky.jpg"} alt=""/><span className="eyebrow">{r.debut?'FIRST RELEASE ON FACKTS':'FACKTS MUSIC RELEASE'}</span><h1>{r.title}</h1><p>{primary?<Link href={primary.href}>{r.artist_name}</Link>:r.artist_name}{r.explicit?' · Explicit':''}</p>{r.collection&&<Link href={`/billboard?collection=${encodeURIComponent(r.collection)}&artist=${r.artist_id}`}>{projectInfo?"Project: ":""}{r.collection} · Track {r.track_number}</Link>}
  {projectInfo&&(projectInfo.releaseContext||projectInfo.recordingQuality)&&<div className="fm-project-disclosure" aria-label="Recording disclosure">
   {projectInfo.releaseContext&&<span>{projectInfo.releaseContext}</span>}
   {projectInfo.recordingQuality&&<span>{projectInfo.recordingQuality}</span>}
  </div>}</header>
- <ReleaseAudienceActions releaseId={r.id} artistId={r.artist_id} userId={user?.id} saved={Boolean(library?.some((x:any)=>x.kind==='saved'&&x.item_id===r.id))} following={Boolean(library?.some((x:any)=>x.kind==='following'&&x.item_id===r.artist_id))} playlists={(library||[]).filter((x:any)=>x.kind==='playlist')}/>
- <Link href={'/creators/'+r.artist_id}>Artist profile →</Link>{featured?.map((person:any)=><Link key={person.id} href={'/creators/'+person.id}>Featuring {person.stage_name||person.full_name}</Link>)}
+ <ReleaseAudienceActions releaseId={r.id} artistId={primary?.id||r.artist_id} allowFollow={Boolean(primary)} userId={user?.id} saved={Boolean(library?.some((x:any)=>x.kind==='saved'&&x.item_id===r.id))} following={Boolean(library?.some((x:any)=>x.kind==='following'&&x.item_id===primary?.id))} playlists={(library||[]).filter((x:any)=>x.kind==='playlist')}/>
+ {primary&&<Link href={primary.href}>Artist profile →</Link>}{featured.map(person=><Link key={person.id} href={person.href}>Featuring {person.name}</Link>)}
 
- <section className="community-card"><h2><MusicPlayCount id={r.id} count={plays}/> · <ReleaseVoteCount id={r.id} count={r.votes}/> this week</h2><p className="fc-voting-note">Voting resets Mondays at 00:00 EAT.</p><div className="community-actions"><VoteButton id={r.id} voted={selections.votedIds.includes(r.id)} own={r.artist_id===user?.id} publicBillboard/><BillboardLike id={r.id} liked={selections.likedIds.includes(r.id)} count={Number(r.likes||0)}/><ShareRelease id={r.id} title={r.title} publicSlug={r.public_slug}/><Link href={`/messages/${r.artist_id}`}>Message the artist</Link></div></section>
+ <section className="community-card"><h2><MusicPlayCount id={r.id} count={plays}/> · <ReleaseVoteCount id={r.id} count={r.votes}/> this week</h2><p className="fc-voting-note">Voting resets Mondays at 00:00 EAT.</p><div className="community-actions"><VoteButton id={r.id} voted={selections.votedIds.includes(r.id)} own={r.artist_id===user?.id} publicBillboard/><BillboardLike id={r.id} liked={selections.likedIds.includes(r.id)} count={Number(r.likes||0)}/><ShareRelease id={r.id} title={r.title} publicSlug={r.public_slug}/>{primary&&<Link href={`/messages/${primary.id}`}>Message the artist</Link>}</div></section>
  <FanPaymentPoint artistName={r.artist_name} kind="release"/>
  <section id="song-comments" className="community-card"><ReleaseComments releaseId={r.id} viewerId={user?.id} initialOpen publicBillboard/></section>
  <section className="community-card"><h2>{projectInfo?"About the project":"About the release"}</h2>

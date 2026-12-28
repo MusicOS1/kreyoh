@@ -13,7 +13,7 @@ export default async function PublicMusicPage({initialTab='For You'}:{initialTab
       returningUser(),
       chart(),
       discoveryContent(),
-      publicMusicArtists(),
+      publicMusicArtists(true),
       fanHeroSettings(),
       selectedDiscoverArtistId(),
     ]);
