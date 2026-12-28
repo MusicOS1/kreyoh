@@ -1,0 +1,6 @@
+.intro { display:flex; align-items:center; gap:16px; }
+.mark { border-radius:16px; object-fit:cover; background:#161617; }
+.steps { display:grid; gap:14px; padding-left:24px; margin:20px 0; color:#e8e3db; line-height:1.6; }
+.steps li::marker { color:#d9ad68; font-weight:700; }
+.help { display:inline-flex; gap:6px; align-items:center; color:#edc58d; font-size:13px; min-height:44px; }
+.help:focus-visible { outline:2px solid #edc58d; outline-offset:3px; }

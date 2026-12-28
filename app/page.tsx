@@ -6,6 +6,7 @@ import Link from "next/link";
 import PublicNavigation from "../components/PublicNavigation";
 import PublicFooter from "../components/PublicFooter";
 import AndroidDownloadLink from "../components/AndroidDownloadLink";
+import AppleInstallLink from "../components/AppleInstallLink";
 import HeroCoverWall from "../components/HeroCoverWall";
 import { publicHeroCovers } from "../lib/heroCovers";
 import { ArrowUpRight, CheckCircleIcon, DiscIcon, MicIcon, MusicIcon, UsersIcon } from "../components/Icons";
@@ -131,6 +132,7 @@ export default async function PublicHomePage() {
             <Link prefetch={false} href="/listen" className="fm-v3-btn fm-v3-btn-primary">Explore the music <ArrowUpRight size={16} /></Link>
             <Link prefetch={false} href="/creators" className="fm-v3-btn fm-v3-btn-ghost">Meet the creators <ArrowUpRight size={16} /></Link>
             <AndroidDownloadLink />
+            <AppleInstallLink />
           </div>
           <div className="fm-v3-hero-foot">
             <span>Built in Nairobi</span>
