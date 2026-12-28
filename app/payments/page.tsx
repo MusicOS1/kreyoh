@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {TUKO_PROJECT_ID} from "../../lib/financeBackoffice";
+import {TUKO_MEMBERSHIP_HREF} from "../../lib/tukoMembershipPayment";
 import {paymentPurposeLabel} from "../../lib/paymentPurposeCatalog";
 import AppShell from "../../components/AppShell";
 import {getWorkspace} from "../../lib/workspace";
@@ -26,6 +28,7 @@ export default async function ProjectPayments({searchParams}:{searchParams:Promi
     return <AppShell><main className={styles.root}>
       <div className={styles.eyebrow}>FACKTS MUSIC / {project.code} / PAYMENTS</div>
       <header className={styles.header}><div><h1>Payments & payment links</h1><p>{project.name} · See how payments for project services work.</p></div><span className={styles.tag}>PROJECT MEMBER VIEW</span></header>
+      {project.id===TUKO_PROJECT_ID&&<section className={styles.panel}><h2>Membership</h2><p>Studio rent for Tuko Watu Wengi.</p><Link className={styles.primary} href={TUKO_MEMBERSHIP_HREF}>Pay membership</Link></section>}
       <section className={styles.panel}><h2>Make a payment</h2><Link href="/pay" className={styles.primary}>Pay now</Link>
         <p>Anyone can make a one-time payment using the public checkout. Authorised Finance users can still issue formal fixed invoices.</p>
         <p>No recurring artist or fan charges are enabled.</p>
@@ -53,6 +56,7 @@ export default async function ProjectPayments({searchParams}:{searchParams:Promi
     <header className={styles.header}><div><h1>Project payments</h1><p>Issue invoices and collect through Paystack M-PESA. Verified receipts post to the existing finance tracker.</p></div>
       <div className={styles.tag}>{enabled?(mode==="test"?"SANDBOX — NO REAL MONEY":"LIVE COLLECTIONS"):"CHECKOUT DISABLED"}</div>
     </header>
+    {project.id===TUKO_PROJECT_ID&&<section className={styles.panel}><h2>Membership</h2><p>Studio rent for Tuko Watu Wengi.</p><Link className={styles.primary} href={TUKO_MEMBERSHIP_HREF}>Pay membership</Link></section>}
     {newInvoice&&<section className={styles.success}><strong>Payment request created.</strong><p>Share the link below with the payer.</p><PaymentLinkCopy token={newInvoice.public_token}/></section>}
     {invoiceResult.error&&<p role="alert">Unable to load payment requests. Do not assume any invoice was saved; please check again.</p>}
     <section className={styles.panel} aria-label="How project payment links work"><h2>Who issues payment links?</h2><p>Project finance administrators, including authorised Project Leads, create links for approved one-time recording and production services. The amount is fixed on the server, not chosen by the payer.</p><p>A Paystack redirect does not prove payment. Only server-verified receipts count as collected funds. Settlement goes to the registered merchant account; this is not an artist payout service.</p><div className={styles.shortcuts}><Link href="/finance">Open project finance</Link><Link href="/billboard/submit">Release & fan support</Link></div></section>
