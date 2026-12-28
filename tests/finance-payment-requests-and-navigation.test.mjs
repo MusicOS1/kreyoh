@@ -4,7 +4,8 @@ import {readFileSync} from "node:fs";
 import ts from "typescript";
 const f=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const transpile=p=>ts.transpileModule(f(p),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const lib=await import("data:text/javascript;base64,"+Buffer.from(transpile("lib/financePaymentRequests.ts")).toString("base64"));
+const amountModule="data:text/javascript;base64,"+Buffer.from(transpile("lib/paymentAmount.ts")).toString("base64");
+const lib=await import("data:text/javascript;base64,"+Buffer.from(transpile("lib/financePaymentRequests.ts").replace(/["\']\.\/paymentAmount["\']/,JSON.stringify(amountModule))).toString("base64"));
 const valid={category:"platform_access",account:"fackts_music",projectId:"",recurrence:"one_time",
  description:"Platform user fee",amount:150,email:"",expiry:""};
 const pId="11111111-1111-4111-8111-111111111111";
@@ -59,8 +60,8 @@ test("finance requests are separate from legacy Paystack service invoices",()=>{
  assert.match(schema,/receiver_scope='project' and project_id is not null/);
  assert.match(schema,/checkout_state text not null default 'not_configured'/);
  const existing=f("lib/paystackPaymentPolicy.ts");
- assert.match(existing,/recording_session/);
- assert.match(existing,/production_service/);
+ assert.match(existing,/LIVE_CHECKOUT_PURPOSES/);
+ assert.match(existing,/fan_membership/);
 });
 
 test("public request page does not reveal payer email or enable payment",()=>{

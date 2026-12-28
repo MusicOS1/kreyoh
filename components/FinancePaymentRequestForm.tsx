@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
-import {FINANCE_REQUEST_TYPES,supportsRecurring} from "../lib/financePaymentRequests";
+import PaymentAmountPicker from "./PaymentAmountPicker";
+import {FINANCE_REQUEST_TYPES} from "../lib/financePaymentRequests";
 import {createFinancePaymentRequest} from "../app/finance-office/(portal)/payment-requests/actions";
 import styles from "../app/finance-office/financeUi.module.css";
 export default function FinancePaymentRequestForm({enabled,projects}:{
@@ -8,7 +9,6 @@ export default function FinancePaymentRequestForm({enabled,projects}:{
 }){
  const [category,setCategory]=useState<string>("platform_access");
  const [receiver,setReceiver]=useState<"fackts_music"|"project">("fackts_music");
- const recurring=supportsRecurring(category);
  const isArtistSupport=category==="artist_support"||category==="release_support";
  const changeCategory=(next:string)=>{
   setCategory(next);
@@ -18,7 +18,7 @@ export default function FinancePaymentRequestForm({enabled,projects}:{
  return <form action={createFinancePaymentRequest} className={styles.financeForm}>
   <label>What is the payment for?<select name="purpose_code" value={category}
     onChange={e=>changeCategory(e.target.value)} required disabled={!enabled}>
-   {FINANCE_REQUEST_TYPES.map(item=><option value={item.code} key={item.code}>{item.name}</option>)}
+   {FINANCE_REQUEST_TYPES.filter(item=>item.code!=="fan_membership").map(item=><option value={item.code} key={item.code}>{item.name}</option>)}
   </select></label>
   <label>Who receives the money?<select name="receiver_scope" value={receiver}
      onChange={e=>setReceiver(e.target.value as "fackts_music"|"project")}
@@ -35,13 +35,8 @@ export default function FinancePaymentRequestForm({enabled,projects}:{
    </select>
    <small>Do not treat an independent artist's support as FACKTS-owned income.</small>
   </label>}
-  <label>Amount in KES<input type="number" name="amount_kes" min={3} max={1000000}
-    step={1} required disabled={!enabled} placeholder="e.g. 150"/></label>
-  <label>How often?<select name="recurrence" disabled={!enabled} required defaultValue="one_time" key={category}>
-   <option value="one_time">One-time</option>
-   {recurring&&<option value="monthly">Monthly plan — not active</option>}
-   {recurring&&<option value="yearly">Annual plan — not active</option>}
-  </select></label>
+  <PaymentAmountPicker disabled={!enabled}/>
+  <input type="hidden" name="recurrence" value="one_time"/>
   <label className={styles.formWide}>What exactly is being paid for?<textarea name="description"
     minLength={5} maxLength={400} required disabled={!enabled}
     placeholder="Service, access or support purpose, with clear terms."/>

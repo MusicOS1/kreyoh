@@ -1,3 +1,4 @@
+import {validPaymentAmount} from "../../../../lib/paymentAmount";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import PaymentCheckout from "../../PaymentCheckout";
 import {isPurposeAllowedForPaymentMode,isolatedFinancePreview} from "../../../../lib/paystackPaymentPolicy";
@@ -26,7 +27,8 @@ export default async function PayInvoice({params}:{params:Promise<{token:string}
       <><div className={styles.eyebrow}>{project?.code||"FACKTS MUSIC"} · {paymentPurposeLabel(invoice.purpose,invoice.project_id)}</div>
         <h1>{invoice.description}</h1><p>{project?.name||"FACKTS Music"} · Secure Paystack checkout</p>
         <div className={styles.amountLabel}>TOTAL DUE</div><div className={styles.amount}>KES {Number(invoice.amount_kes).toLocaleString("en-KE")}</div>
-        <PaymentCheckout token={token} assignedEmail={invoice.payer_email||""} disabled={!enabled||!isPurposeAllowedForPaymentMode(invoice.purpose,mode)}/>
+        <PaymentCheckout token={token} assignedEmail={invoice.payer_email||""} disabled={!enabled||!validPaymentAmount(invoice.amount_kes)||!isPurposeAllowedForPaymentMode(invoice.purpose,mode)}/>
+        {!validPaymentAmount(invoice.amount_kes)&&<p className={styles.note}>This payment is outside the KES 150–20,000 range. Ask Finance to reissue the link.</p>}
         {!enabled&&<p className={styles.note}>Checkout is not activated in this environment yet.</p>}
         {mode==="test"&&<p className={styles.testBadge}>TEST MODE · No real money is collected</p>}
       </>}

@@ -1,4 +1,5 @@
 import "server-only";
+import {validPaymentAmount} from "./paymentAmount";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {paymentPurposeFits} from "./paymentPurposeCatalog";
 import {isPurposeAllowedForPaymentMode,isolatedFinancePreview} from "./paystackPaymentPolicy";
@@ -9,7 +10,7 @@ export async function issuePaymentInvoice(admin:SupabaseClient,actorId:string,pr
  const purpose=read(fd,"purpose"),description=read(fd,"description"),amount=Number(read(fd,"amount_kes")),email=read(fd,"payer_email").toLowerCase(),sessionId=read(fd,"session_id"),accountId=read(fd,"member_account_id"),period=read(fd,"member_period");
  const mode=process.env.PAYSTACK_MODE==="live"?"live":"test";
  if(!paymentPurposeFits(purpose,projectId)||!isPurposeAllowedForPaymentMode(purpose,mode))throw new Error("This purpose is awaiting checkout approval or belongs to a different receiving account.");
- if(description.length<3||description.length>240||!Number.isSafeInteger(amount)||amount<3||amount>150000)throw new Error("Enter a description and KES 3–150,000.");
+ if(description.length<3||description.length>240||!validPaymentAmount(amount))throw new Error("Enter a description and KES 150–20,000.");
  if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254))throw new Error("Enter a valid payer email.");
  if(projectId){if(!uuid.test(projectId))throw new Error("Choose a valid project.");const {data,error}=await admin.from("projects").select("id,status").eq("id",projectId).maybeSingle();if(error||!data||data.status!=="active")throw new Error("Choose an active project.");}
  else {const {data,error}=await admin.from("finance_books").select("id").eq("slug","fackts_music_platform").maybeSingle();if(error||!data)throw new Error("The FACKTS Music operating book needs setup.");}

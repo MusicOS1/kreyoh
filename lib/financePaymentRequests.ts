@@ -1,5 +1,6 @@
 // Finance request catalog: recording a payment request never activates checkout.
 // Only separately approved provider integrations may charge the payer.
+import {validPaymentAmount} from "./paymentAmount";
 export const FINANCE_REQUEST_TYPES=[
  {code:"platform_access",name:"Platform access / service fee",group:"platform",defaultAccount:"fackts_music" as const},
  {code:"artist_onboarding",name:"Artist onboarding / membership fee",group:"artist",defaultAccount:"fackts_music" as const},
@@ -31,11 +32,9 @@ export function validateFinanceRequest(input:{
  if(input.account==="fackts_music"&&input.projectId)return "Platform receipts must not be attached to a project-owned ledger.";
  if((input.category==="artist_support"||input.category==="release_support")&&input.account!=="project")
   return "Artist and release support must be linked to the correct project before any payment is offered.";
- if(!["one_time","monthly","yearly"].includes(input.recurrence))return "Choose a payment frequency.";
- if(input.recurrence!=="one_time"&&!supportsRecurring(input.category))
-  return "Recurring charges are only a planned option for an approved platform or fan membership.";
- if(!Number.isInteger(input.amount)||input.amount<3||input.amount>1000000)
-  return "Enter a fixed KES amount between 3 and 1,000,000.";
+ if(input.recurrence!=="one_time"||input.category==="fan_membership")return "Recurring charges are only planned; subscriptions are disabled.";
+ if(!validPaymentAmount(input.amount))
+  return "Enter a fixed KES amount between 150 and 20,000.";
  if(input.description.length<5||input.description.length>400)
   return "Explain clearly what the payment is for.";
  if(input.email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)||input.email.length>254))

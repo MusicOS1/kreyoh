@@ -130,3 +130,6 @@ Official references:
 - https://support.paystack.com/en/articles/2128898
 - https://support.paystack.com/en/articles/2129730
 
+
+## December 28, 2026 expansion (pending preview acceptance)
+Management confirmed Registered Business status and approval for expanded collection purposes. New one-time payments are bounded by KES 150–20,000 on the server and have an amount picker. Fixed service invoices remain fixed at the approved price; public support permits payer-selected amounts. Fan membership/subscriptions are excluded. New artist/release support requires an explicit Finance-approved project, allocation and refund terms in fan_support_targets; do not enable a beneficiary until commercial terms are verified. Apply the additive target migration in isolated preview before production. Verify target pause, wrong/unknown target rejection, out-of-range rejection, successful receipt and its project attribution, duplicate callback behavior and reconcile settlement. Existing payments are never rewritten. No automatic payouts.
