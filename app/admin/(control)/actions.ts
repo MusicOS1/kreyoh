@@ -3,6 +3,7 @@
 import {revalidatePath} from "next/cache";
 import {requireControlRoomAdmin,requireControlRoomPermission,type ControlRoomPermission} from "../../../lib/controlRoom";
 import {createAdminClient} from "../../../lib/supabase/admin";
+import {refreshManagedProfile} from "../../../lib/managedProfile";
 
 const MUSIC_IMAGE_BUCKET = "music-images";
 
@@ -39,32 +40,49 @@ export async function updateManagedCreatorProfile(fd:FormData){
   const admin=createAdminClient();
   const userId=read(fd,"user_id");
   const category=read(fd,"account_kind");
-  if(!/^[0-9a-f-]{36}$/i.test(userId)||!["fan","creative"].includes(category))throw Error("Choose a valid account and category.");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)||!["fan","creative"].includes(category))throw Error("Choose a valid account and category.");
   const selected=Array.from(new Set(fd.getAll("creator_types").map(String).filter(type=>creatorTypeOptions.has(type))));
   if(category==="creative"&&selected.length===0)throw Error("Choose at least one creative discipline, or select Fan.");
   const creatorTypes=category==="fan"?["Fan"]:selected;
   const speciality=read(fd,"other_creative_type").replace(/\s+/g," ").slice(0,80);
   if(category==="creative"&&selected.includes("Other Creative")&&speciality.length<2)throw Error("Specify what kind of creative this person is.");
-  const {data:existing,error:readError}=await admin.from("profiles").select("id,creator_types,skills_genres,epk_tagline,interview_title,interview_url,achievements").eq("id",userId).maybeSingle();
+  const {data:existing,error:readError}=await admin.from("profiles").select("id,creator_types,skills_genres,epk_tagline,interview_title,interview_url,social_links,streaming_links,profile_visibility,public_slug,achievements").eq("id",userId).maybeSingle();
   if(readError||!existing)throw Error("Account not found.");
-  const songs=Array.from({length:5},(_,index)=>({title:read(fd,`song_${index+1}_title`),url:read(fd,`song_${index+1}_url`)})).filter(song=>song.title);
+  const link=(name:string)=>{
+    const v=read(fd,name);
+    if(!v)return "";
+    try{const url=new URL(v);if(!["https:","http:"].includes(url.protocol)||url.username||url.password||v.length>2000)throw Error();return url.href;}
+    catch{throw Error("Use a valid http or https link for "+name.replaceAll("_"," ")+".");}
+  };
+  const list=(name:string,separator:string,max:number)=>Array.from(new Set(read(fd,name).split(separator).map(v=>v.trim()).filter(Boolean))).slice(0,max);
+  const songs=Array.from({length:5},(_,index)=>({title:read(fd,`song_${index+1}_title`).slice(0,140),url:link(`song_${index+1}_url`)})).filter(song=>song.title);
+  const genres=fd.has("skills_genres")?list("skills_genres",",",20):existing.skills_genres||[];
+  if(category==="creative"&&selected.includes("Other Creative")&&!genres.includes(speciality))genres.push(speciality);
+  const visibility=read(fd,"profile_visibility");
+  if(fd.has("profile_visibility")&&!["public","project"].includes(visibility))throw Error("Select a valid profile visibility.");
+  const mergeLink=(current:unknown,url:string)=>{const next=current&&typeof current==="object"&&!Array.isArray(current)?{...current as Record<string,unknown>}:{};if(url)next.primary=url;else delete next.primary;return next;};
   const update={
-    full_name:read(fd,"full_name"),stage_name:read(fd,"stage_name")||null,nickname:read(fd,"nickname")||null,
-    bio:read(fd,"bio")||null,epk_tagline:existing.epk_tagline||null,location:read(fd,"location")||null,
-    creator_types:creatorTypes,
-    ...(category==="creative"&&selected.includes("Other Creative")?{skills_genres:Array.from(new Set([...(existing.skills_genres||[]),speciality]))}:{}),
-    social_links:read(fd,"social_url")?{primary:read(fd,"social_url")}:{},
-    streaming_links:read(fd,"streaming_url")?{primary:read(fd,"streaming_url")}:{},
-    top_songs:songs,interview_title:existing.interview_title||null,
-    interview_url:existing.interview_url||null,
+    full_name:read(fd,"full_name").slice(0,160),stage_name:read(fd,"stage_name").slice(0,160)||null,nickname:read(fd,"nickname").slice(0,160)||null,
+    bio:read(fd,"bio").slice(0,12000)||null,epk_tagline:fd.has("epk_tagline")?read(fd,"epk_tagline").slice(0,240)||null:existing.epk_tagline,
+    location:read(fd,"location").slice(0,160)||null,creator_types:creatorTypes,skills_genres:genres,
+    social_links:mergeLink(existing.social_links,link("social_url")),
+    streaming_links:mergeLink(existing.streaming_links,link("streaming_url")),
+    top_songs:songs,interview_title:fd.has("interview_title")?read(fd,"interview_title").slice(0,200)||null:existing.interview_title,
+    interview_url:fd.has("interview_url")?link("interview_url")||null:existing.interview_url,
+    ...(fd.has("profile_visibility")?{profile_visibility:visibility}:{}),
     achievements:existing.achievements||[],
     updated_at:new Date().toISOString()
   };
   if(!update.full_name)throw Error("Full name is required.");
   const {data:changed,error}=await admin.from("profiles").update(update).eq("id",userId).select("id").maybeSingle();
-  if(error||!changed)throw Error(error?.code==="23505"?"That public name is already registered. Choose another.":error?.message||"Account not updated.");
-  await admin.from("platform_events").insert({user_id:actor.id,event_name:"account_category_updated",category:"admin",entity_type:"profile",entity_id:userId,metadata:{previous:existing.creator_types,current:creatorTypes,creative_speciality:speciality||null}});
-  revalidatePath("/admin/users");revalidatePath(`/admin/users/${userId}`);revalidatePath("/creators");revalidatePath("/listen");revalidatePath("/fan");
+  if(error||!changed)throw Error(error?.code==="23505"?"That public name is already registered. Choose another.":"Account not updated. Please retry.");
+  const {error:auditError}=await admin.from("platform_events").insert({user_id:actor.id,event_name:"account_category_updated",category:"admin",entity_type:"profile",entity_id:userId,metadata:{previous:existing.creator_types,current:creatorTypes,creative_speciality:speciality||null,epk_updated:true,visibility:visibility||existing.profile_visibility}});
+  if(auditError)console.error("Admin profile saved; audit needs review",userId);
+  refreshManagedProfile(userId,existing.public_slug);
+}
+export async function saveManagedCreatorProfile(fd:FormData){
+  try{await updateManagedCreatorProfile(fd);return {ok:true,message:"Artist profile saved."};}
+  catch(error){if(error instanceof Error&&("digest" in error))throw error;return {ok:false,message:error instanceof Error?error.message:"Profile could not be saved."};}
 }
 export async function updateEnquiryStatus(fd:FormData){const actor=await requireControlRoomAdmin();const admin=createAdminClient();const enquiryId=read(fd,"enquiry_id");const status=read(fd,"status");if(!["new","reviewing","responded","closed"].includes(status))throw new Error("Choose a valid enquiry status.");const {error}=await admin.from("public_enquiries").update({status,updated_at:new Date().toISOString()}).eq("id",enquiryId);if(error)throw new Error(error.message);await admin.from("platform_events").insert({user_id:actor.id,event_name:"enquiry_status_updated",category:"enquiries",entity_type:"public_enquiry",entity_id:enquiryId,metadata:{status}});revalidatePath("/admin/enquiries");}
 
