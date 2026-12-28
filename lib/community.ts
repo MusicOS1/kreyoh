@@ -57,3 +57,11 @@ export function currentChartWeek(){
  const now=new Date(Date.now()+3*3600000);const day=(now.getUTCDay()+6)%7;
  now.setUTCDate(now.getUTCDate()-day);return now.toISOString().slice(0,10);
 }
+
+/** Exact public aggregate only; caller must first establish that the target is public and active. */
+export async function publicFollowerCount(admin:ReturnType<typeof createAdminClient>,artistId:string):Promise<number|null>{
+ try{
+  const {count,error}=await admin.from("fan_music_library").select("item_id",{count:"exact",head:true}).eq("kind","following").eq("item_id",artistId).neq("user_id",artistId);
+  return error||typeof count!=="number"?null:count;
+ }catch{return null;}
+}

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import AppShell from "../../../components/AppShell";
 import ReleaseAudienceActions from "../../../components/ReleaseAudienceActions";
-import {viewer,chart} from "../../../lib/community";
+import {viewer,chart,publicFollowerCount} from "../../../lib/community";
 import Link from "next/link";
 import {releasePath} from "../../../lib/releaseLinks";
 import PublicNavigation from "../../../components/PublicNavigation";
@@ -62,7 +62,10 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
  const josephPortrait=isJoseph&&(!cover||cover.includes("2218ab65-352e-4a04-b10e-e5d95afe5ed2"))?photos.find(photo=>photo.includes("f1741cc1-ef77-4341-891b-9b8d9c8620dd")):null;
  const portrait=josephPortrait||cover||imageUrl(profile.avatar_url)||photos[0];
  const profilePath='/creators/'+encodeURIComponent(profile.public_slug||profile.id);
- const {data:follow}=sessionUser?await admin.from('fan_music_library').select('item_id').eq('user_id',sessionUser.id).eq('kind','following').eq('item_id',profile.id).maybeSingle():{data:null};
+ const [{data:follow},followerCount]=await Promise.all([
+  sessionUser?admin.from('fan_music_library').select('item_id').eq('user_id',sessionUser.id).eq('kind','following').eq('item_id',profile.id).maybeSingle():Promise.resolve({data:null}),
+  publicFollowerCount(admin,profile.id)
+ ]);
  const renderRelease=(song:(typeof verifiedReleases)[number])=><article key={song.id}>
    <Link className="fm-creator-release-art" href={releasePath(song)} aria-label={"View "+song.title}>{song.has_cover?<img src={"/api/releases/"+song.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</Link>
    <div className="epk-track-info"><Link className="epk-track-title" href={releasePath(song)}>{song.title}</Link>{hasPlayCount(song.plays)&&<small className="epk-track-plays">{formatPlayCount(song.plays)} {song.plays===1?"play":"plays"}</small>}</div>
@@ -75,8 +78,7 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
     <div className="epk-fan-identity">
       <h1>{name}</h1>
       {identity&&<p className="epk-sound-meta">{identity}</p>}
-      {cataloguePlays!==null&&<p className="epk-listening-stats"><strong>{formatPlayCount(cataloguePlays)}</strong> FACKTS catalogue {cataloguePlays===1?"play":"plays"}</p>}
-      <ReleaseAudienceActions key={profile.id} variant="artistHero" artistId={profile.id} artistName={name} profilePath={profilePath} releaseId={verifiedReleases[0]?.id} userId={sessionUser?.id} following={Boolean(follow)}/>
+      <ReleaseAudienceActions key={profile.id} variant="artistHero" artistId={profile.id} artistName={name} profilePath={profilePath} releaseId={verifiedReleases[0]?.id} userId={sessionUser?.id} following={Boolean(follow)} followerCount={followerCount} cataloguePlays={cataloguePlays}/>
     </div>
   </section>
   <nav className="fm-mixtape-profile-nav epk-section-tabs" aria-label="Artist profile sections">{tabs.map(tab=><Link key={tab.key} href={tabHref(tab.key)} scroll={false} prefetch={false} aria-current={activeTab===tab.key?"page":undefined}>{tab.label}</Link>)}</nav>
