@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getWorkspace } from "../../lib/workspace";
+import {isProfileImageUrl} from "../../lib/profileMediaPath";
 
 function value(formData: FormData, name: string) {
   return String(formData.get(name) || "").trim();
@@ -88,11 +89,9 @@ export async function updateProfileMedia(formData: FormData): Promise<void> {
   let photos: string[] = [];
   try {
     const parsed = JSON.parse(value(formData, "photos"));
-    photos = Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && /^https?:\/\//i.test(item)).slice(0, 5) : [];
+    photos = Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && isProfileImageUrl(item)).slice(0, 5) : [];
   } catch { throw new Error("The photo catalogue could not be read."); }
-  const { data: currentProfile } = await admin.from("profiles").select("hero_image_url").eq("id", user.id).maybeSingle();
   const update: Record<string, unknown> = { photo_catalog: photos, updated_at: new Date().toISOString() };
-  if (currentProfile?.hero_image_url && !photos.includes(currentProfile.hero_image_url)) update.hero_image_url = photos[0] || null;
   const { error } = await admin.from("profiles").update(update).eq("id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath("/settings"); revalidatePath("/people"); revalidatePath(`/people/${user.id}`);
@@ -101,7 +100,7 @@ export async function updateProfileMedia(formData: FormData): Promise<void> {
 export async function setProfileHeroImage(formData: FormData): Promise<void> {
   const { admin, user } = await getWorkspace();
   const heroImageUrl = value(formData, "hero_image_url");
-  if (!heroImageUrl || !/^https?:\/\//i.test(heroImageUrl)) {
+  if (!heroImageUrl || !isProfileImageUrl(heroImageUrl)) {
     throw new Error("Choose a valid catalogue image for your hero.");
   }
   const { data: profile, error: profileError } = await admin
@@ -124,7 +123,7 @@ export async function updateProfilePhoto(formData: FormData): Promise<void> {
   const { supabase, user } = await getWorkspace();
   const avatarUrl = value(formData, "avatar_url");
 
-  if (!avatarUrl || !/^https?:\/\//i.test(avatarUrl)) {
+  if (!avatarUrl || !isProfileImageUrl(avatarUrl)) {
     throw new Error("A valid profile photo URL is required.");
   }
 

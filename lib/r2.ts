@@ -398,3 +398,9 @@ export async function readReleaseShareCover(key:string){
  if(size!==object.ContentLength)throw Error("Incomplete cover image.");
  return Buffer.concat(chunks);
 }
+
+/** Admin-uploaded profile media is stored privately in R2 and exposed only via a profile-aware route. */
+export async function putManagedProfileImage(key:string,bytes:Uint8Array){
+ const config=readR2Config();
+ await createR2Client(config,true).send(new PutObjectCommand({Bucket:config.bucket,Key:key,Body:bytes,ContentType:"image/jpeg"}),{abortSignal:AbortSignal.timeout(15000)});
+}
