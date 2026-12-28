@@ -40,7 +40,7 @@ async function loadWorkspace() {
 
   const membershipRows = membershipResult.data ?? [];
 
-  const activeMemberships = (membershipRows || []).filter((row: any) => first(row.projects));
+  const activeMemberships = (membershipRows || []).filter((row: any) => {const project=first(row.projects) as {status?:string}|null;return project&&project.status!=="archived";});
   const activeProjects = activeMemberships.map((row: any) => first(row.projects));
   const requestedProjectId = cookieStore.get("fackts_project_id")?.value;
   const selected = activeMemberships.find((row: any) => row.project_id === requestedProjectId) || activeMemberships[0] || null;

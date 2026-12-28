@@ -4,6 +4,7 @@ import { projectLink } from "../../lib/navigation";
 import { getWorkspace } from "../../lib/workspace";
 import { cancelJoinRequest, createProject, requestToJoin, selectProject } from "./actions";
 import styles from "./artistProjects.module.css";
+import CreateProjectSubmit from "../../components/CreateProjectSubmit";
 
 const first = (value: any) => Array.isArray(value) ? value[0] : value;
 
@@ -12,7 +13,7 @@ export default async function ProjectsPage({searchParams}:{searchParams:Promise<
   const { user, admin, supabase, activeProjects } = await getWorkspace();
   const activeIds = activeProjects.map((project: any) => project.id);
   const [openResult, requestsResult, membershipsResult, tracksResult, sessionsResult, roundsResult] = await Promise.all([
-    admin.from("projects").select("*").eq("visibility", "discoverable").order("created_at", { ascending: false }),
+    admin.from("projects").select("*").eq("visibility", "discoverable").neq("status","archived").order("created_at", { ascending: false }),
     admin.from("project_join_requests").select("id,project_id,status,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
     admin.from("project_members").select("project_id,member_roles(roles(name))").eq("user_id", user.id).eq("status", "active"),
     activeIds.length ? admin.from("tracks").select("id,project_id").in("project_id", activeIds) : Promise.resolve({ data: [] }),
@@ -29,12 +30,12 @@ export default async function ProjectsPage({searchParams}:{searchParams:Promise<
       <div>
         <span className="eyebrow">START MAKING MUSIC</span>
         <h2 id="project-create-title">Create project</h2>
-        <p>Start with a name. You can complete the brief later.</p>
+        <p>Use a unique project name for your account. You can complete the brief later.</p>
       </div>
       <form action={createProject} className={styles.form}>
         <label htmlFor="new-project-name">Project name <span aria-hidden="true">*</span></label>
         <input id="new-project-name" name="name" minLength={3} maxLength={160} required placeholder="e.g. My first EP" autoComplete="off" />
-        <button type="submit">Create project ↗</button>
+        <CreateProjectSubmit/>
         <details className={styles.optional}>
           <summary>More details (optional)</summary>
           <div className={styles.optionalFields}>

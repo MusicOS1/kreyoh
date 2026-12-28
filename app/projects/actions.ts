@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getWorkspace } from "../../lib/workspace";
 import {safeNext} from "../../lib/navigation";
+import {normalizeProjectName,isDuplicateProjectError} from "../../lib/projectNames";
 
 const read = (fd: FormData, key: string) => String(fd.get(key) || "").trim();
 
@@ -24,7 +25,7 @@ export async function requestToJoin(formData: FormData) {
   const message = read(formData, "message") || null;
   const { user, admin } = await getWorkspace();
   const { data: project } = await admin.from("projects").select("id,name,visibility,join_requests_open")
-    .eq("id", projectId).eq("visibility", "discoverable").eq("join_requests_open", true).maybeSingle();
+    .eq("id", projectId).neq("status","archived").eq("visibility", "discoverable").eq("join_requests_open", true).maybeSingle();
   if (!project) throw new Error("This project is not accepting requests.");
   const { data: existing } = await admin.from("project_join_requests").select("id,status")
     .eq("project_id", projectId).eq("user_id", user.id).eq("status", "pending").maybeSingle();
@@ -49,12 +50,16 @@ export async function cancelJoinRequest(formData: FormData) {
 }
 
 export async function createProject(formData: FormData) {
-  const name = read(formData, "name");
-  if (name.length < 3) throw new Error("Give the project a clear name.");
+  const name = normalizeProjectName(read(formData, "name"));
+  const fail = (message:string) => redirect("/projects?new=1&error="+encodeURIComponent(message));
+  if (name.length < 3 || name.length > 160) return fail("Give the project a clear name (3–160 characters).");
   const { user, admin } = await getWorkspace();
   const code = `FM-${Date.now().toString().slice(-8)}`;
   const { data: project, error } = await admin.from("projects").insert({ code, name, project_type: read(formData,"project_type") || "Music Project", current_stage: "Project Setup", next_action: "Invite the core team and define the project brief", owner_id: user.id, description: read(formData,"description") || null, status: "active", progress: 0, visibility: read(formData,"visibility") === "discoverable" ? "discoverable" : "private", join_requests_open: read(formData,"join_requests_open") === "on", created_by: user.id }).select("id").single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    if(isDuplicateProjectError(error)) return fail("You already have a project with this name. Open the existing project instead.");
+    return fail("Project could not be created. Please try again.");
+  }
   const { data: member, error: memberError } = await admin.from("project_members").insert({ project_id: project.id, user_id: user.id, status: "active" }).select("id").single();
   if (memberError) throw new Error(memberError.message);
   const { data: role } = await admin.from("roles").select("id").eq("name", "Project Lead").single();
