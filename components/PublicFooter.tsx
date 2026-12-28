@@ -15,6 +15,7 @@ export default function PublicFooter() {
         <div>
           <span>Platform</span>
           <Link href="/creators">Creators</Link>
+          <Link href="/pay">Make a payment</Link>
           <Link href="/#how-it-works">How it works</Link>
           <Link href="/login">Sign in</Link>
           <Link href="/signup">Create account</Link>

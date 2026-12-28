@@ -21,19 +21,19 @@ const choices=[
 export default async function ProjectPayments({searchParams}:{searchParams:Promise<{created?:string}>}){
   const {admin,project,roles,membership,user}=await getWorkspace();
   if(!project||!membership)
-    return <AppShell><main className={styles.panel}><h1>Payments</h1><p>Join an authorised project to access its payments.</p><Link href="/projects">My projects</Link></main></AppShell>;
+    return <AppShell><main className={styles.panel}><h1>Payments</h1><p>Pay directly without a payment link.</p><Link href="/pay">Make a payment</Link><p>Join an authorised project to access project records.</p><Link href="/projects">My projects</Link></main></AppShell>;
   if(!canEditProjectFinance(roles))
     return <AppShell><main className={styles.root}>
       <div className={styles.eyebrow}>FACKTS MUSIC / {project.code} / PAYMENTS</div>
       <header className={styles.header}><div><h1>Payments & payment links</h1><p>{project.name} · See how payments for project services work.</p></div><span className={styles.tag}>PROJECT MEMBER VIEW</span></header>
-      <section className={styles.panel}><h2>Who creates payment links?</h2>
-        <p>Only an authorised Project Lead or project finance administrator creates a payment request. The request specifies the service, exact amount in KES and whether a payer email is assigned. You cannot generate an arbitrary live charge from your artist profile.</p>
-        <p>Ask your project lead through the existing team chat to create an approved one-time invoice and share the link. There are no recurring artist or fan charges here.</p>
+      <section className={styles.panel}><h2>Make a payment</h2><Link href="/pay" className={styles.primary}>Pay now</Link>
+        <p>Anyone can make a one-time payment using the public checkout. Authorised Finance users can still issue formal fixed invoices.</p>
+        <p>No recurring artist or fan charges are enabled.</p>
         <div className={styles.shortcuts}><Link href="/messages">Message your project team</Link>{canViewProjectFinanceReport(roles)&&<Link href="/finance">Open project finance</Link>}<Link href="/billboard/submit">Release & fan support</Link></div>
       </section>
       <section className={styles.panel}><h2>What happens after someone pays?</h2>
         <p>Paystack collects the payment. FACKTS confirms the provider result on the server before recording it. Pending, cancelled or unsuccessful attempts must not count as money received. Project collections do not automatically become artist earnings.</p>
-        <p>One-time approved support can be collected through Finance payment links. Recurring subscriptions and automatic artist payouts remain disabled.</p>
+        <p>One-time support can be collected directly on artist and release pages. Recurring subscriptions and automatic artist payouts remain disabled.</p>
       </section>
     </main></AppShell>;
   const [invoiceResult,sessionResult]=await Promise.all([
@@ -56,7 +56,7 @@ export default async function ProjectPayments({searchParams}:{searchParams:Promi
     {newInvoice&&<section className={styles.success}><strong>Payment request created.</strong><p>Share the link below with the payer.</p><PaymentLinkCopy token={newInvoice.public_token}/></section>}
     {invoiceResult.error&&<p role="alert">Unable to load payment requests. Do not assume any invoice was saved; please check again.</p>}
     <section className={styles.panel} aria-label="How project payment links work"><h2>Who issues payment links?</h2><p>Project finance administrators, including authorised Project Leads, create links for approved one-time recording and production services. The amount is fixed on the server, not chosen by the payer.</p><p>A Paystack redirect does not prove payment. Only server-verified receipts count as collected funds. Settlement goes to the registered merchant account; this is not an artist payout service.</p><div className={styles.shortcuts}><Link href="/finance">Open project finance</Link><Link href="/billboard/submit">Release & fan support</Link></div></section>
-    <section className={styles.panel}><h2>Create a payment request</h2>
+    <section className={styles.panel}><h2>Create a payment request</h2><div className={styles.shortcuts}><Link href="/pay">Make a public payment</Link></div>
       <p>Only approved project finance roles create links. Enter the agreed service and amount. This is a one-time payment request, not an automatic subscription or artist payout.</p>
       <PaymentInvoiceForm action={createPaymentInvoice} choices={paymentChoices(mode)} projects={[]} projectId={project.id} accounts={await financeAccountOptions(admin,project.id)} enabled={process.env.VERCEL_ENV!=="preview"||isolatedFinancePreview()} sessions={sessions.map((s:any)=>({id:s.id,name:new Date(s.starts_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+" · "+(s.location||"Studio")}))}/>
     </section>

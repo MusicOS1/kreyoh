@@ -37,6 +37,8 @@ const PUBLIC_ROUTES = [
   "/api/payments/checkout",
   "/api/payments/verify",
   "/payments/complete",
+  "/pay",
+  "/fan-support",
   "/api/listening",
   // Guest play intake validates origin, session and release in its own handler.
   "/api/music/plays",

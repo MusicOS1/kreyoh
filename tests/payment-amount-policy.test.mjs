@@ -12,5 +12,5 @@ test("KES boundaries, no fractions or untrusted input",()=>{
 test("new invoices and checkout share server validation",()=>{
  assert.match(read("lib/paymentInvoiceCreation.ts"),/validPaymentAmount\(amount\)/);
  assert.match(read("app/api/payments/checkout/route.ts"),/validPaymentAmount\(invoice.amount_kes\)/);
- assert.match(read("app/api/payments/checkout/route.ts"),/validPaymentAmount\(input.amountKes\)/);
+ assert.match(read("lib/publicPaymentCheckout.ts"),/validPaymentAmount\(input.amountKes\)/);
 });

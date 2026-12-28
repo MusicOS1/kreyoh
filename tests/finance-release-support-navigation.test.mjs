@@ -26,7 +26,7 @@ test("finance uses its existing ledger and distinguishes project income from ear
 test("non-admin payments screen provides project guidance, not arbitrary invoice creation",()=>{
  const page=read("app/payments/page.tsx"),action=read("app/payments/actions.ts");
  assert.match(page,/if\(!canEditProjectFinance\(roles\)\)/);
- assert.match(page,/Message your project team/);
+ assert.match(page,/href="\/pay"/);
  assert.match(action,/if\(!project\|\|!canEditProjectFinance\(roles\)\)/);
  assert.match(page,/row\.public_token===created&&row\.created_by===user\.id/);
  assert.match(page,/row\.status==="open"\?<PaymentLinkCopy/);
