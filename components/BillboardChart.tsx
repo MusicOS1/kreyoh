@@ -23,27 +23,20 @@ function ChartActions({r,userId,voted,liked}:{r:ChartEntry;userId?:string;voted:
 export default function BillboardChart({entries,catalogue,savedIds,allCount,userId,votedIds,likedIds,featured}:Props){
  const {play}=useListening();
  const voted=new Set(votedIds),liked=new Set(likedIds);
- const stars=featured?entries.slice(0,3):[];
- const more=featured?entries.slice(3):entries;
+ const stars=featured?entries.slice(0,1):[];
+ const more=entries;
  return <div className="fc-chart">
-  {stars.length>0&&<section className="fc-podium" aria-label="Highest ranked songs">
-   {stars.map((r,index)=><article className={"fc-podium-card"+(index===0?" fc-number-one":"")} key={r.id}>
-    <div className="fc-podium-top"><span className="fc-podium-number">{String(r.position).padStart(2,"0")}</span>
-     <span className="fc-rank-kicker">{index===0?"NO. 1 THIS WEEK":"TOP THREE"}</span></div>
-    <div className="fc-podium-art">
-     {r.has_cover?<img src={cover(r)} alt={r.title+" artwork"} loading={index===0?"eager":"lazy"} decoding="async" fetchPriority={index===0?"high":"auto"}/>:<div className="fc-art-placeholder">♫</div>}
-     <button type="button" className="fc-art-play" onClick={()=>play(r.id,catalogue,savedIds,"Billboard")} aria-label={"Play "+r.title}>
-      <PlayIcon size={22}/></button>
-    </div>
-    <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artistProfileHref?<Link prefetch={false} href={r.artistProfileHref} style={{color:'inherit'}}>{r.artist_name}</Link>:r.artist_name}</p>
-     <div className="fc-rank-stats"><span><MusicPlayCount id={r.id} count={r.plays}/></span><span><ReleaseVoteCount id={r.id} count={r.votes}/> this week</span></div></div>
-    <ChartActions r={r} userId={userId} voted={voted.has(r.id)} liked={liked.has(r.id)}/>
-   </article>)}
-  </section>}
+  <header className="fc-editorial-hero fc-track-hero fc-podium" aria-label="Hot 10 chart leader">
+   {stars[0]?.has_cover&&<div className="fc-hero-picture"><img src={cover(stars[0])} alt="" loading="eager" decoding="async"/></div>}
+   <div className="fc-editorial-copy"><span>FACKTS MUSIC</span><h2>HOT <em>10</em></h2>
+    {stars[0]&&<Link prefetch={false} href={releasePath(stars[0])}>{stars[0].title} · {stars[0].artist_name}</Link>}
+   </div>
+   {stars[0]&&<button type="button" className="fc-hero-play" onClick={()=>play(stars[0].id,catalogue,savedIds,"Billboard")} aria-label={"Play "+stars[0].title}><PlayIcon size={24}/></button>}
+  </header>
   <section className="fc-chart-chartlist" aria-label="Full ranked chart">
-   <div className="fc-list-title"><div><span>THE CHART</span><h2>{featured?"The rest of the rankings":"Rankings"}</h2></div>
+   <div className="fc-list-title"><div><h2>Rankings</h2></div>
     <span>{allCount} published songs</span></div>
-   <div className="fc-list-legend"><span>POS.</span><span>TRACK / ARTIST</span><span>THIS WEEK</span><span>ACTIONS</span></div>
+   <div className="fc-list-legend"><span>POS.</span><span>TRACK / ARTIST</span><span>PLAYS / VOTES</span><span>ACTIONS</span></div>
    {more.map(r=><article className="fc-chart-row" key={r.id}>
     <div className="fc-chart-rank" aria-label={"Rank "+r.position}>{String(r.position).padStart(2,"0")}</div>
     <div className="fc-chart-song">
@@ -59,7 +52,6 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
       <Link prefetch={false} className="fc-song-more" href={releasePath(r)} aria-label={"Details for "+r.title}><ArrowUpRight size={17}/></Link></div>
    </article>)}
    {!entries.length&&<div className="fc-no-results">No matching releases. <Link prefetch={false} href="/billboard">View the full chart</Link>.</div>}
-   {featured&&stars.length===entries.length&&stars.length>0&&<p className="fc-all-featured">All ranked songs are shown above.</p>}
   </section>
   <p className="fc-chart-method">Ranked by recorded qualified listens, with weekly fan votes breaking ties. Votes reset Mondays at 00:00 EAT. Guest votes and likes are remembered in this browser. Plays are lifetime counts since tracking was enabled.</p>
  </div>;

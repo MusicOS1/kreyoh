@@ -432,3 +432,8 @@
 
 .dock :global(.player-save-toggle){display:flex!important;flex-direction:column;justify-content:center;gap:2px;}
 .dock :global(.player-like-count){font-size:10px;font-variant-numeric:tabular-nums;line-height:1;color:#ccc;}
+
+/* Smoked-glass treatment, without altering existing player controls or geometry. */
+@supports (backdrop-filter: blur(12px)) {
+ .dock {background:linear-gradient(160deg,rgba(26,23,21,.95),rgba(12,12,12,.92));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+}

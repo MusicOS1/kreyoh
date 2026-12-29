@@ -3,7 +3,7 @@ import {createAdminClient} from "./supabase/admin";
 import {creatorDisplayName} from "./profileIdentity";
 import {releaseHasArtist} from "./releaseArtistMatch";
 type ReleaseArtist={id:string;artist_id:string;artist_name:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];attributed_artist_profile_id?:string};
-type PublicArtist={id:string;name:string;href:string};
+type PublicArtist={id:string;name:string;href:string;image?:string|null};
 export async function publicReleaseProfiles(releases:ReleaseArtist[]):Promise<Map<string,{primary:PublicArtist|null;featured:PublicArtist[]}>>{
  const output=new Map<string,{primary:PublicArtist|null;featured:PublicArtist[]}>();
  if(!releases.length)return output;
@@ -14,9 +14,9 @@ export async function publicReleaseProfiles(releases:ReleaseArtist[]):Promise<Ma
  const linked=releases.map(r=>({...r,attributed_artist_profile_id:attributed.get(r.id)||r.attributed_artist_profile_id}));
  const ids=[...new Set(linked.flatMap(r=>[r.attributed_artist_profile_id||r.artist_id,...(r.explicit_artist_link?r.featured_artist_ids||[]:[])]).filter(Boolean))];
  if(!ids.length)return output;
- const {data:profiles,error}=await admin.from("profiles").select("id,stage_name,nickname,public_slug").eq("profile_visibility","public").eq("account_status","active").in("id",ids);
+ const {data:profiles,error}=await admin.from("profiles").select("id,stage_name,nickname,public_slug,avatar_url,hero_image_url").eq("profile_visibility","public").eq("account_status","active").in("id",ids);
  if(error)return output;
- const byId=new Map((profiles||[]).map(profile=>[profile.id,{id:profile.id,name:creatorDisplayName(profile),href:"/creators/"+encodeURIComponent(profile.public_slug||profile.id)}]));
+ const byId=new Map((profiles||[]).map(profile=>[profile.id,{id:profile.id,name:creatorDisplayName(profile),href:"/creators/"+encodeURIComponent(profile.public_slug||profile.id),image:profile.avatar_url||profile.hero_image_url||null}]));
  for(const release of linked){
   const main=byId.get(release.attributed_artist_profile_id||release.artist_id);
   const primary=main&&releaseHasArtist(release,main.id,main.name)?main:null;
