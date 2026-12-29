@@ -122,6 +122,17 @@ const ARTIST_BACKGROUND_CSS=`
 .artist-epk .epk-hero-actions .epk-primary-action{flex:0 0 auto!important;min-width:62px}
 .artist-epk .fm-mixtape-profile-nav{background:#1010106b}
 .artist-epk #artist-support{scroll-margin-top:90px}
+/* About and Artist Picks share the backdrop, not adjoining glass cards. */
+.artist-epk #artist-story{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)!important;gap:clamp(36px,5vw,76px)!important;align-items:start}
+.artist-epk #artist-story>article{min-width:0;max-width:100%;padding:0!important;margin:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.artist-epk #artist-story>article p{overflow-wrap:anywhere}
+.artist-epk #artist-story .epk-pick-list>a>span:first-child{min-width:0;overflow-wrap:anywhere}
+.artist-epk #artist-story .epk-pick-list>a{gap:16px}
+.artist-epk #artist-story:has(>article:only-child){grid-template-columns:minmax(0,1fr)!important}
+@media(max-width:820px){
+ .artist-epk #artist-story{grid-template-columns:minmax(0,1fr)!important;gap:30px!important}
+ .artist-epk #artist-story .epk-artist-picks{padding-top:24px!important;border-top:1px solid #ffffff26!important}
+}
 @media(max-width:720px){
  .artist-epk .epk-fan-hero{min-height:clamp(300px,46vh,430px);padding:20px 0 22px!important}
  .artist-epk .epk-page-background img{object-position:center 18%}

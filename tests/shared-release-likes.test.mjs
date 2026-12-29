@@ -35,3 +35,10 @@ test('artist background comes from the chosen profile photo, not gallery art',()
  assert.doesNotMatch(page,/key:"support",label:"Support"/);
  assert.match(page,/supportHref=\{tabHref\("support"\)/);
 });
+
+test('artist biography and picks have a roomy desktop gutter and stack on narrow screens',()=>{
+ const page=read('app/creators/[userId]/page.tsx');
+ assert.match(page,/#artist-story\{display:grid!important;grid-template-columns:minmax\(0,1\.12fr\) minmax\(0,\.88fr\)!important;gap:clamp\(36px,5vw,76px\)!important/);
+ assert.match(page,/@media\(max-width:820px\)\{\s*\.artist-epk #artist-story\{grid-template-columns:minmax\(0,1fr\)!important;gap:30px!important/);
+ assert.match(page,/#artist-story>article\{[^}]*backdrop-filter:none!important/);
+});
