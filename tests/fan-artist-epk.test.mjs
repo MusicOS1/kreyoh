@@ -11,7 +11,7 @@ test("one public creator route is used by discovery, fan links and Billboard",()
  assert.match(listener,/verifiedArtistForRelease\(release\)!\.id/);
  assert.match(profile,/redirect\("\/creators\/"\+encodeURIComponent/);
  assert.match(profile,/epk-section-tabs/);
- assert.match(source("components/BillboardChart.tsx"),/href=\{r\.artistProfileHref\}/);
+ assert.match(source("components/BillboardChart.tsx"),/href=\{releaseArtistHref\(r\.id,r\.artistProfileHref\)\}/);
  assert.match(source("app/billboard/[releaseId]/page.tsx"),/href=\{primary\.href\}/);
 });
 test("unlinked catalogue tracks are playable but never shown as a second profile",()=>{
