@@ -23,8 +23,10 @@ export default async function ArtistHomePremium({insightDays=30,insightsOpen=fal
  const projects=workspace.activeProjects.filter(Boolean);
  const name=workspace.profile?.full_name||identity.name;
  return <main className={studio.page}>
+  <div className={studio.studioBackdrop}>
   <header className={studio.hero}><StudioClock name={name}/>{identity.avatar&&<img className={studio.avatar} src={identity.avatar} alt=""/>}</header>
   <div className={studio.actions}><Link className={studio.primary} href="/projects?new=1#start-project">+ New project</Link><Link className={studio.secondary} href="/billboard/submit">Release music</Link><Link className={studio.secondary} href="/messages">Messages</Link><AndroidDownloadLink/></div>
+  </div>
   <section className={studio.section}><div className={studio.heading}><h2>My projects <small style={{color:"#999"}}>({projects.length})</small></h2><Link href="/projects">View all →</Link></div>
   {projects.length?<div className={studio.projects}>{projects.slice(0,6).map((p:any)=><Link className={studio.project} key={p.id} href={projectLink(p.id,"/production")}>{p.artwork_url?<img src={p.artwork_url} alt="" loading="lazy"/>:<span className={studio.art}>♫</span>}<span className={studio.copy}><strong>{p.name||p.code}</strong><small>{p.project_type||"Project"} · {p.current_stage||"Open project"}</small></span><span className={studio.arrow}>›</span></Link>)}</div>:<p className={studio.empty}>Your first project starts here. Create one or accept an invitation.</p>}</section>
   <section className={studio.section}><div className={studio.heading}><h2>My numbers</h2><Link href={insightsOpen?"/workspaces/artist":"/workspaces/artist?insights=1#your-insights"} aria-expanded={insightsOpen}>{insightsOpen?"Hide insights":"See insights →"}</Link></div><Suspense fallback={<p role="status">Loading your numbers…</p>}><StudioNumbers/></Suspense></section>
