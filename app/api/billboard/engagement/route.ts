@@ -1,5 +1,5 @@
 import {assertProductionOrigin,productionJson} from "../../../../lib/productionAccess";
-import {billboardGuestKey,billboardNetworkKey} from "../../../../lib/billboardGuest";
+import {billboardGuestKey,billboardNetworkKey,billboardSelections} from "../../../../lib/billboardGuest";
 import {communityAccount,viewer,uuidPattern} from "../../../../lib/community";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {voteForRelease} from "../../../billboard/actions";
@@ -9,6 +9,18 @@ export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store"};
 const uuid=(v:unknown):v is string=>typeof v==="string"&&uuidPattern.test(v);
 function fail(message:string,status=400){return Response.json({ok:false,error:message},{status,headers});}
+// Read public count and only this viewer's reaction; never expose other listeners.
+export async function GET(request:Request){
+ try{
+  const releaseId=new URL(request.url).searchParams.get("releaseId");
+  if(!uuid(releaseId))return fail("Invalid release.");
+  const admin=createAdminClient();
+  const [user,{data,error}]=await Promise.all([viewer(),admin.from("music_weekly_chart").select("likes").eq("id",releaseId).maybeSingle()]);
+  if(error||!data)return fail("This song is unavailable.",404);
+  const selections=await billboardSelections(user?.id,[releaseId]);
+  return Response.json({ok:true,selected:selections.likedIds.includes(releaseId),count:Number(data.likes||0)},{headers});
+ }catch{return fail("Likes are temporarily unavailable.",503);}
+}
 export async function POST(request:Request){
  try{assertProductionOrigin(request);if(request.headers.get("sec-fetch-site")==="cross-site")throw Error("Invalid origin.");}catch{return fail("Open this action from FACKTS Billboard.",403);}
  try{
@@ -29,6 +41,10 @@ export async function POST(request:Request){
     await communityAccount();
     const change=enabled?await admin.from("music_release_likes").upsert({release_id:releaseId,user_id:user.id},{onConflict:"release_id,user_id",ignoreDuplicates:true}):await admin.from("music_release_likes").delete().eq("release_id",releaseId).eq("user_id",user.id);
     if(change.error)throw Error("Like could not be saved.");
+    // Mirror the canonical reaction to the signed-in library for existing saved-song consumers.
+    // The public reaction is authoritative, including when this compatibility write fails.
+    const library=enabled?await admin.from("fan_music_library").upsert({user_id:user.id,kind:"saved",item_id:releaseId,label:"",track_ids:[],updated_at:new Date().toISOString()},{onConflict:"user_id,kind,item_id"}):await admin.from("fan_music_library").delete().eq("user_id",user.id).eq("kind","saved").eq("item_id",releaseId);
+    if(library.error)console.error("billboard-like-library-sync",library.error.code);
    }else if(action==="comment"){
     const result=await postReleaseComment(releaseId,body,parentId);if(!result.ok)return fail(result.error||"Could not post comment.");
    }else{

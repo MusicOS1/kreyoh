@@ -7,8 +7,8 @@ test("persistent player renders an accessible real save action without replacing
  const player=file("components/TrackPlaylist.tsx"),provider=file("components/ListeningProvider.tsx");
  assert.deepEqual(ts.createSourceFile("TrackPlaylist.tsx",player,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX).parseDiagnostics,[]);
  assert.match(player,/className="player-save-toggle"/);
- assert.match(player,/aria-pressed=\{savedIds\.includes\(selected\.id\)\}/);
- assert.match(player,/backgroundInteraction<\{ok:boolean;error\?:string\}>\("library",\{kind:"saved"/);
+ assert.match(player,/aria-pressed=\{reaction.liked\}/);
+ assert.match(player,/useReleaseLike\(showSaveAction\?selected\?\.id/);
  assert.match(provider,/showSaveAction initialSavedIds=\{savedIds\}/);
  assert.match(player,/audio ref=\{audioRef\}/);
  assert.match(player,/onPlaybackChange\?\./);

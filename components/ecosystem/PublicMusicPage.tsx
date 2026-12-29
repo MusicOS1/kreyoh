@@ -1,3 +1,4 @@
+import {billboardSelections} from "../../lib/billboardGuest";
 import { chart, currentChartWeek } from '../../lib/community';
 import { discoveryContent } from '../../lib/discoveryContent';
 import { publicMusicArtists } from '../../lib/musicArtists';
@@ -32,6 +33,7 @@ export default async function PublicMusicPage({initialTab='For You'}:{initialTab
           .eq('week_start', currentChartWeek()),
       ])
     : [{ data: [] }, { data: [] }];
+  const selections=await billboardSelections(viewer?.id).catch(()=>({likedIds:[]}));
   const incomplete = [music, editorial, artists, heroes].some(
     (result) => result.status === 'rejected',
   );
@@ -47,6 +49,7 @@ export default async function PublicMusicPage({initialTab='For You'}:{initialTab
         userId={viewer?.id}
         name={viewer?.name}
         initialLibrary={library.data || []}
+        likedIds={selections.likedIds}
         votedIds={(votes.data || []).map((row) => row.release_id)}
         showFanNav={false}
         loadWarning={

@@ -1,5 +1,6 @@
 "use client";
 import {createContext,useContext,useEffect,useMemo,useRef,useState} from "react";
+import {ReleaseLikesProvider} from "./ReleaseLikesProvider";
 import styles from './PersistentPlayer.module.css';
 import TrackPlaylist,{type PlaylistTrack} from "./TrackPlaylist";
 import {useMusicIdentity} from "./SessionExperience";
@@ -54,5 +55,5 @@ export default function ListeningProvider({children}:{children:React.ReactNode})
 
  // A private project player takes audio focus; the shared public player survives route changes.
  useEffect(()=>{const focus=(event:Event)=>{const target=event.target;if(target instanceof HTMLMediaElement){if(target instanceof HTMLVideoElement&&target.muted)return;document.querySelectorAll<HTMLMediaElement>("audio,video").forEach(media=>{if(media!==target&&!(media instanceof HTMLVideoElement&&media.muted))media.pause();});}};document.addEventListener("play",focus,true);return()=>document.removeEventListener("play",focus,true);},[]);
- return <Context.Provider value={controls}>{children}{started&&queue.length>0&&<section className={`${styles.dock} global-listening-player`} aria-label="Your listening queue"><button className="dismiss-listening" aria-label="Close listening player" onClick={()=>{setStarted(false);setProgress(empty);try{localStorage.removeItem(storageKey);}catch{}}}>×</button><TrackPlaylist key={storageKey} persistenceKey={storageKey} tracks={queue} queueSource={queueSource} compact enableRanking={false} showSaveAction initialSavedIds={savedIds} systemMediaControls playRequest={playRequest} seekRequest={seekRequest} onProgress={(id,position,duration)=>setProgress(p=>({...p,id,position,duration}))} onPlaybackChange={(id,isPlaying)=>setProgress(p=>({...p,id,isPlaying}))}/></section>}</Context.Provider>;
+ return <Context.Provider value={controls}><ReleaseLikesProvider>{children}{started&&queue.length>0&&<section className={`${styles.dock} global-listening-player`} aria-label="Your listening queue"><button className="dismiss-listening" aria-label="Close listening player" onClick={()=>{setStarted(false);setProgress(empty);try{localStorage.removeItem(storageKey);}catch{}}}>×</button><TrackPlaylist key={storageKey} persistenceKey={storageKey} tracks={queue} queueSource={queueSource} compact enableRanking={false} showSaveAction initialSavedIds={savedIds} systemMediaControls playRequest={playRequest} seekRequest={seekRequest} onProgress={(id,position,duration)=>setProgress(p=>({...p,id,position,duration}))} onPlaybackChange={(id,isPlaying)=>setProgress(p=>({...p,id,isPlaying}))}/></section>}</ReleaseLikesProvider></Context.Provider>;
 }

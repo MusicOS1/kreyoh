@@ -429,3 +429,6 @@
 .dock :global(.queue-tools button){display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:40px;border:1px solid #ffffff24;border-radius:8px;background:#222;color:#eee;font-size:12px;cursor:pointer;}
 .dock :global(.queue-tools button[aria-pressed="true"]){color:#ff8c42;border-color:#ff6a00;}
 .dock :global(.queue-tools svg){width:15px;height:15px;}
+
+.dock :global(.player-save-toggle){display:flex!important;flex-direction:column;justify-content:center;gap:2px;}
+.dock :global(.player-like-count){font-size:10px;font-variant-numeric:tabular-nums;line-height:1;color:#ccc;}

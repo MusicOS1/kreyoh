@@ -2,12 +2,12 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-test("artist support is a separate tab and hero button, never embedded in music",()=>{
+test("artist support has one hero entry and a separate payment view",()=>{
  const profile=read("app/creators/[userId]/page.tsx");
- assert.match(profile,/key:"support",label:"Support"/);
+ assert.doesNotMatch(profile,/key:"support",label:"Support"/);
  assert.match(profile,/activeTab==="support"[^\n]+<FanPaymentPoint/);
  assert.doesNotMatch(profile,/activeTab==="music"[^\n]+<FanPaymentPoint/);
- assert.match(profile,/supportHref=\{tabHref\("support"\)\}/);
+ assert.match(profile,/supportHref=\{tabHref\("support"\)\+"#artist-support"\}/);
  assert.match(read("components/ReleaseAudienceActions.tsx"),/href=\{supportHref\}[^>]*>Support</);
 });
 test("payment consent stays compact and explicit",()=>{

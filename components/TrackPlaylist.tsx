@@ -7,6 +7,7 @@ import {usePathname} from "next/navigation";
 import {moveQueueTrack,nextPlaybackIndex,shuffleUpcoming} from "../lib/playerQueue";
 import {backgroundInteraction} from "../lib/backgroundInteraction";
 import {registerSystemMediaActions,updateSystemMediaTrack,updateSystemPlaybackState,updateSystemPlaybackPosition,type SystemMediaActions} from "../lib/systemMediaSession";
+import {useReleaseLike} from "./ReleaseLikesProvider";
 import {Volume2Icon,VolumeXIcon} from "./Icons";
 import {audibleProgressDelta,musicListenThreshold} from "../lib/musicPlayTracking";
 
@@ -55,8 +56,7 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
  const[current,setCurrent]=useState(()=>Math.max(0,tracks.findIndex(t=>t.id===playRequest?.id))),[localTracks,setLocalTracks]=useState(tracks),[notice,setNotice]=useState(""),[isPlaying,setIsPlaying]=useState(false),[expanded,setExpanded]=useState(false),[pending,setRankPending]=useState(false);
  const [shuffle,setShuffle]=useState(false),[repeat,setRepeat]=useState<"off"|"all"|"one">("off"),[speed,setSpeed]=useState(1),[position,setPosition]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(1);
  const {identity,ready}=useMusicIdentity();
- const [savedIds,setSavedIds]=useState<string[]>(initialSavedIds),[savingTrack,setSavingTrack]=useState<string|null>(null);
- useEffect(()=>setSavedIds(initialSavedIds),[initialSavedIds]);
+
  const pathname=usePathname();
  const storageKey=persistenceKey||(identity?`fm-listening:${identity.id}:workspace:${pathname}`:"");
  const restoredKey=useRef(""),pendingPosition=useRef<{id:string;position:number}|null>(null),lastSaved=useRef(0);
@@ -100,6 +100,7 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
  useEffect(()=>{const save=()=>savePosition(true);window.addEventListener("pagehide",save);document.addEventListener("visibilitychange",save);return()=>{window.removeEventListener("pagehide",save);document.removeEventListener("visibilitychange",save);};},[storageKey,localTracks,current]);
  const rankLock=useRef(false);
  const selected=localTracks[Math.min(current,Math.max(0,localTracks.length-1))];
+ const reaction=useReleaseLike(showSaveAction?selected?.id||"":"");
  // Android media notification / lock-screen / Bluetooth headset transport.
  // The persistent public player is the sole owner; project review players do not register controls.
  useEffect(()=>{
@@ -179,20 +180,7 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
   seek:seconds=>seekMedia(seconds),
   seekBy:seconds=>seekMedia((audioRef.current?.currentTime||0)+seconds),
  };
- async function toggleSaved(){
-  if(!identity){window.location.assign("/login?next=/fan");return;}
-  if(savingTrack)return;
-  const id=selected.id,wasSaved=savedIds.includes(id);
-  setSavingTrack(id);setSavedIds(old=>wasSaved?old.filter(item=>item!==id):[...old,id]);setNotice("");
-  try{
-   const result=await backgroundInteraction<{ok:boolean;error?:string}>("library",{kind:"saved",id,enabled:!wasSaved});
-   if(!result.ok)throw new Error(result.error||"Could not save this song.");
-   window.dispatchEvent(new CustomEvent("fm-library-change",{detail:{kind:"saved",id,enabled:!wasSaved}}));
-  }catch(error){
-   setSavedIds(old=>wasSaved?[...new Set([...old,id])]:old.filter(item=>item!==id));
-   setNotice(error instanceof Error?error.message:"Could not update liked songs. Try again.");
-  }finally{setSavingTrack(null);}
- }
+
 
 
  function beginPublicPlay(){
@@ -285,7 +273,7 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
   <div className="track-chart-player">
    <div className={selected.artwork?"track-player-art has-artwork":"track-player-art"}><img src={selected.artwork || "/branding/fackts-music-mark.webp"} alt={selected.artwork ? `${selected.title} artwork` : "FACKTS Music"} onError={event=>{const img=event.currentTarget;if(img.dataset.fallback!=="1"){img.dataset.fallback="1";img.src="/branding/fackts-music-mark.webp";}}}/></div>
    <div className="track-player-copy"><span>NOW PLAYING</span><h3>{selected.title}</h3><p>{selected.subtitle}</p></div>
-   {showSaveAction&&<button type="button" className="player-save-toggle" aria-label={savedIds.includes(selected.id)?"Remove "+selected.title+" from liked songs":"Save "+selected.title+" to liked songs"} title={savedIds.includes(selected.id)?"Remove from liked songs":"Save to liked songs"} aria-pressed={savedIds.includes(selected.id)} disabled={Boolean(savingTrack)} onClick={()=>void toggleSaved()}><PlayerGlyph kind="heart"/></button>}
+   {showSaveAction&&<button type="button" className="player-save-toggle" aria-label={(reaction.liked?"Unlike ":"Like ")+selected.title} title={(reaction.liked?"Unlike":"Like")+" · "+reaction.count} aria-pressed={reaction.liked} disabled={Boolean(reaction.pending)||(!reaction.available&&Boolean(identity))} onClick={()=>{if(!identity&&!pathname.startsWith("/billboard"))window.location.assign("/login?next=/fan");else if(reaction.available)reaction.toggle();}}><PlayerGlyph kind="heart"/><small className="player-like-count">{reaction.available?reaction.count:""}</small></button>}
    <audio ref={audioRef} key={selected.src} src={selected.src} preload="none" onLoadedMetadata={()=>{setDuration(audioRef.current?.duration||0);if(audioRef.current&&!audioRef.current.paused)beginPublicPlay();const pending=pendingPosition.current;
     const audio=audioRef.current;
     if(audio){audio.volume=volume;if(pending?.id===selected.id){const time=Math.min(pending.position,Math.max(0,(Number.isFinite(audio.duration)?audio.duration:pending.position)-.1));audio.currentTime=time;setPosition(time);pendingPosition.current=null;}else setPosition(0);syncMediaPosition(true);}}} onPlay={()=>{setIsPlaying(true);syncMediaPosition(true);beginPublicPlay();onPlaybackChange?.(selected.id,true);onTrackPlay?.(selected.id);}} onPause={()=>{savePosition(true);syncMediaPosition(true);setIsPlaying(false);onPlaybackChange?.(selected.id,false);}} onTimeUpdate={()=>{savePosition();setPosition(audioRef.current?.currentTime||0);syncMediaPosition();captureListen();if(!publicPlaySession.current||publicPlaySession.current.releaseId!==selected.id)beginPublicPlay();capturePublicPlay();if(audioRef.current)onProgress?.(selected.id,audioRef.current.currentTime,Number.isFinite(audioRef.current.duration)?audioRef.current.duration:0);}} onEnded={()=>{publicPlaySession.current=null;ended();}} onSeeking={()=>{if(publicPlaySession.current&&audioRef.current){publicPlaySession.current.lastPosition=audioRef.current.currentTime;publicPlaySession.current.lastTickMs=performance.now();}}} onError={()=>{setIsPlaying(false);setNotice("This audio could not be loaded. Refresh the page and try again.");}}/>
@@ -301,7 +289,7 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
    {compact&&<button className="fan-queue-toggle" type="button" aria-expanded={expanded} aria-controls="public-playing-queue" onClick={()=>setExpanded(value=>!value)}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 5h18M3 11h18M3 17h10M16 15l5 3-5 3z"/></svg><span>Queue</span><span className="queue-count">{localTracks.length-current-1}</span></button>}
    <label className="player-speed">Playback speed <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[0.75,1,1.25,1.5,2].map(value=><option value={value} key={value}>{value}×</option>)}</select></label>
    {enableRanking&&<small className="track-listen-rule">{votingOpen?"Listen to 60% to unlock ranking. Contributors cannot rank their own track.":"Voting is closed. Your ballot is locked; keep listening to the final selection."}</small>}
-   {notice&&<div className="track-ballot-notice" role="status">{notice}</div>}
+   {(notice||reaction.error)&&<div className="track-ballot-notice" role="status">{notice||reaction.error}</div>}
   </div>
   {(!compact||expanded)&&<div className="track-chart-list" id={compact?"public-playing-queue":undefined}>{compact&&<div className="public-queue-heading"><div><strong>Play queue</strong><small>{queueSource} · {shuffle?"Shuffled":"In order"} · Repeat {repeat}</small></div><button type="button" aria-label="Close queue" onClick={()=>setExpanded(false)}>×</button><div className="queue-now"><span>NOW PLAYING</span><b>{selected.title}</b><small>{selected.subtitle}</small></div><div className="queue-tools"><button type="button" aria-pressed={shuffle} onClick={toggleShuffle}><PlayerGlyph kind="shuffle"/>Shuffle</button><button type="button" aria-pressed={repeat!=="off"} onClick={()=>setRepeat(value=>value==="off"?"all":value==="all"?"one":"off")}><PlayerGlyph kind="repeat"/>Repeat {repeat}</button></div><div className="queue-upcoming"><strong>Up next</strong><span>{localTracks.length-current-1} songs</span></div>{current===localTracks.length-1&&<p>No more songs in this queue{repeat==="all"?" · repeats from the beginning":repeat==="one"?" · repeats this song":""}.</p>}</div>}{enableRanking&&<div className="ballot-summary"><strong>{votingOpen?(localTracks.filter(t=>t.ranking).length===3?"Your Top 3 is saved":"Build your Top 3"):"Final results · voting closed"}</strong><p>{votingOpen?"Your selections are saved as you vote. You can change them until the round closes.":"The published order is the final chart. Queue changes only change your listening order."}</p>{localTracks.filter(t=>t.ranking).sort((a,b)=>(a.ranking||0)-(b.ranking||0)).map(t=><span key={t.id}>#{t.ranking} {t.title}</span>)}</div>}{!compact&&<header><span>#</span><span>Track</span><span>{enableRanking?(votingOpen?"Your Top 3":"Final results"):"Playing queue"}</span></header>}
    {localTracks.map((track,index)=>compact&&index<=current?null:<article className={index===current?"is-current":""} key={track.id}>

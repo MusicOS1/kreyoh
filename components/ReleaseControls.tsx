@@ -1,5 +1,6 @@
 "use client";
 import {useActionState,useState,useRef,useEffect} from 'react';
+import {useReleaseLike} from "./ReleaseLikesProvider";
 import {billboardInteraction} from '../lib/billboardInteraction';
 import {releasePath} from '../lib/releaseLinks';
 import {backgroundInteraction,backgroundFormAction} from '../lib/backgroundInteraction';
@@ -35,14 +36,6 @@ export function ReleaseVoteCount({id,count}:{id:string;count:number}){
 }
 
 export function BillboardLike({id,liked,count}:{id:string;liked:boolean;count:number}){
- const [selected,setSelected]=useState(liked),[total,setTotal]=useState(count),[pending,setPending]=useState(false),[notice,setNotice]=useState('');
- const busy=useRef(false);
- async function change(){
-  if(busy.current)return;busy.current=true;setPending(true);setNotice('');
-  try{const result=await billboardInteraction({action:'like',releaseId:id,enabled:!selected});
-   setSelected(!selected);setTotal(typeof result.count==='number'?result.count:Math.max(0,total+(selected?-1:1)));
-  }catch(error){setNotice(error instanceof Error?error.message:'Could not save like.');}
-  finally{busy.current=false;setPending(false);}
- }
- return <div><button type="button" disabled={pending} aria-pressed={selected} aria-label={selected?'Unlike song':'Like song'} onClick={()=>void change()}>{selected?'♥ Liked':'♡ Like'} · {total}</button>{notice&&<p role="status">{notice}</p>}</div>;
+ const reaction=useReleaseLike(id,liked,count);
+ return <div><button type="button" disabled={!reaction.available||reaction.pending} aria-pressed={reaction.liked} aria-label={reaction.liked?'Unlike song':'Like song'} onClick={reaction.toggle}>{reaction.liked?'♥ Liked':'♡ Like'} · {reaction.count}</button>{reaction.error&&<p role="status">{reaction.error}</p>}</div>;
 }
