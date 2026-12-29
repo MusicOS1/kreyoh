@@ -59,7 +59,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
   },
   {
     kind: 'artist',
-    label: 'Artist',
+    label: 'My Studio',
     href: '/workspaces/artist',
     description: 'Your music, collaborators and releases',
     title: 'Make your next move.',
@@ -69,7 +69,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
     identities: ['Artist'],
     assigned: ['Artist'],
     links: tools([
-      ['My workspace', '/workspaces/artist'],
+      ['My Studio', '/workspaces/artist'],
       ['Projects', '/projects'],
       ['My project tracks', '/tracks#project-player'],
       ['Beat Library', '/beats'],
@@ -243,7 +243,7 @@ export const WORKSPACES: WorkspaceConfig[] = [
   },
   {
     kind: 'creative',
-    label: 'Creative workspace',
+    label: 'Creative studio',
     href: '/workspaces/creative',
     description: 'Writing, contributions and shared creative work',
     title: 'Make your contribution count.',

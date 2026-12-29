@@ -5,7 +5,7 @@ import {revalidatePath} from "next/cache";
 import {getWorkspace,hasAnyRole} from "../../lib/workspace";
 import {notifyUser} from "../../lib/projectNotifications";
 import {editFinanceAccount,correctFinanceTransaction} from "../../lib/financeCorrections";
-import {isMemberRevenue} from "../../lib/financeBackoffice";
+import {isMemberRevenue,TUKO_PROJECT_ID} from "../../lib/financeBackoffice";
 
 const read=(fd:FormData,key:string)=>String(fd.get(key)||"").trim();
 const ADMIN_ROLES=["Super Admin","Admin","Project Lead","Project Admin"];
@@ -113,6 +113,7 @@ export async function recordMembershipPayment(fd:FormData):Promise<{id:string;co
   if(!project)throw new Error("Project access required.");
   requireFinanceAdmin(roles);
 
+  if(project.id!==TUKO_PROJECT_ID)throw new Error("Project membership payments are only available for Third Culture.");
   const memberUserId=read(fd,"member_user_id");
   const amount=Number(read(fd,"amount"));
   const method=read(fd,"payment_method")||"Other";

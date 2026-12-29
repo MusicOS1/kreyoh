@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const s=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
-test("Finance opens the full member ledger rather than hiding entry behind details",()=>{
+test("Third Culture Finance opens the full member ledger; other projects use the ordinary tracker",()=>{
  const finance=s("app/finance/page.tsx");
- assert.match(finance,/if\(params\.view==='summary'\)/);
+ assert.match(finance,/if\(!isThirdCulture\|\|params\.view==='summary'\)/);
  assert.match(finance,/MembershipPaymentForm/);
  assert.match(finance,/member-ledger/);
  assert.match(finance,/Record a member payment/);

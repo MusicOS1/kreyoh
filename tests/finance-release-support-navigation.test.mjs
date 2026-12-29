@@ -10,7 +10,7 @@ test("artist navigation exposes Finance and Payments separate from sessions",()=
  assert.match(links,/\['Payments & links', '\/payments'\]/);
  assert.match(bottom,/label: 'Finance', href: '\/finance'/);
  assert.match(bottom,/label: 'Payments', href: '\/payments'/);
- assert.match(read("components/ecosystem/ArtistHomePremium.tsx"),/Finance & earnings/);
+ assert.match(read("components/ecosystem/ArtistHomePremium.tsx"),/<StudioWallet/);
 });
 
 test("finance uses its existing ledger and distinguishes project income from earnings",()=>{

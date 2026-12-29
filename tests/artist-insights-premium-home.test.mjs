@@ -7,14 +7,15 @@ const home=read('components/ecosystem/ArtistHomePremium.tsx');
 const gallery=read('components/ecosystem/ArtistHeroGallery.tsx');
 const insights=read('lib/artistInsights.ts');
 const css=read('components/ecosystem/ArtistHomePremium.module.css');
-test('artist home uses one photo-led layout and no second project summary',()=>{
+test('artist home is personal and does not select a project',()=>{
  assert.match(dashboard,/<ArtistHomePremium/);
  assert.doesNotMatch(dashboard,/<nav className=\{styles.artistActions\}/);
- assert.match(home,/projectHref=\{projectHref\}/);
+ assert.match(home,/<StudioClock/);
+ assert.doesNotMatch(home,/selectedProject|<ArtistHeroGallery/);
 });
 test('photo slideshow uses only account photos and is manually controlled',()=>{
- assert.match(home,/profile\?\.photo_catalog/);
- assert.match(home,/profile\?\.hero_image_url/);
+ assert.match(home,/identity\.avatar/);
+ assert.match(home,/workspace.profile\?\.full_name/);
  assert.match(gallery,/aria-label="Previous photo"/);
  assert.match(gallery,/aria-label="Next photo"/);
  assert.doesNotMatch(gallery,/setInterval|setTimeout/);

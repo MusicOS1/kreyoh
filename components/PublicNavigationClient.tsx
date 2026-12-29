@@ -48,7 +48,7 @@ export default function PublicNavigationClient({ identity: initialIdentity }: { 
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); window.removeEventListener('resize', resize); };
   }, [open, explore]);
   const accountLinks = <>
-    {identity ? <><Link prefetch={false} href="/fan?tab=My%20Library" onClick={close}>My Library</Link><Link prefetch={false} href="/home" onClick={close}>My Workspace</Link></> : <Link href="/login" onClick={close}>Sign In</Link>}
+    {identity ? <><Link prefetch={false} href="/fan?tab=My%20Library" onClick={close}>My Library</Link><Link prefetch={false} href="/home" onClick={close}>My Studio</Link></> : <Link href="/login" onClick={close}>Sign In</Link>}
     <Link prefetch={false} href={identity ? '/fan' : '/signup'} className={styles.cta} onClick={close}>{identity ? 'Continue Listening' : 'Join FACKTS'} <ArrowUpRight size={15} /></Link>
   </>;
 

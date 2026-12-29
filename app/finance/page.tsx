@@ -17,7 +17,7 @@ import {
 
 const first=(v:any)=>Array.isArray(v)?v[0]:v;
 const MONTHLY_FEE=2000;
-import {isMemberRevenue} from "../../lib/financeBackoffice";
+import {isMemberRevenue,TUKO_PROJECT_ID} from "../../lib/financeBackoffice";
 import FinanceCorrectionForm from "../../components/FinanceCorrectionForm";
 import {correctProjectTransaction} from "./actions";
 import {financeAccountOptions} from "../../lib/financeAccountOptions";
@@ -66,6 +66,7 @@ export default async function FinancePage({
     return<AppShell><div className="content empty-state"><h2>Project access required</h2></div></AppShell>;
   }
 
+  const isThirdCulture=project.id===TUKO_PROJECT_ID;
   const isProjectAdmin=canEditProjectFinance(roles);
   const canViewFinance=canViewProjectFinanceReport(roles);
 
@@ -202,13 +203,13 @@ export default async function FinancePage({
   const totalCashIn=lifetimeMembershipCollected+commercialReceived;
   const cashAvailable=totalCashIn-paidSpend;
 
-  if(params.view==='summary'){
+  if(!isThirdCulture||params.view==='summary'){
     const history=[...transactions.map((t:any)=>({id:`member-${t.id}`,title:t.transaction_code||'Member payment',date:t.transaction_date,status:t.status,amount:Number(t.amount),currency:t.currency,kind:'Income',detail:'Membership payment',href:`/finance/transactions/${t.id}`})),...revenue.map((r:any)=>({id:`income-${r.id}`,title:r.revenue_source||'Income record',date:r.received_date||r.expected_date||r.created_at,status:r.payment_status,amount:Number(r.amount),currency:r.currency,kind:'Income',detail:r.notes||'',href:''})),...expenses.map((e:any)=>({id:`expense-${e.id}`,title:String(e.notes||'').split('\n')[0]||e.category||'Uncategorised expense',date:e.expense_date,status:e.payment_status,amount:Number(e.amount),currency:e.currency,kind:'Expense',detail:e.notes||'',href:''}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     return <AppShell><div className={`content ${styles.root}`}><header><span className="eyebrow">{project.code} / PROJECT FINANCE</span><h1>Financial tracker</h1><p>{project.name} · Actual receipts and payments in KES. Expected income is excluded from available cash.</p></header><FinanceJourneyPanel projectName={project.name} isProjectAdmin={isProjectAdmin}/><section className={styles.totals}>{[['Money received',totalCashIn],['Money spent',paidSpend],['Available balance',cashAvailable],['Outstanding commitments',committedSpend]].map(([label,value])=><article key={String(label)}><span>{label}</span><strong>KES {Number(value).toLocaleString('en-KE')}</strong></article>)}</section>
-    {isProjectAdmin&&<details><summary>Record income or expense</summary><p>Record money actually received or paid. Use the membership tools below for KES 2,000 member payments.</p><SimpleFinanceForm tracks={tracks.map((t:any)=>({id:t.id,name:t.working_title}))} members={members.map((m:any)=>({id:m.user_id,name:creatorDisplayName(first(m.profiles))}))}/></details>}
+    {isProjectAdmin&&<details><summary>Record income or expense</summary><p>Record money actually received or paid. {isThirdCulture?" Use the membership tools below for member payments.":""}</p><SimpleFinanceForm tracks={tracks.map((t:any)=>({id:t.id,name:t.working_title}))} members={members.map((m:any)=>({id:m.user_id,name:creatorDisplayName(first(m.profiles))}))}/></details>}
     <section><h2>Transaction history</h2><p>All currencies and statuses remain visible. Reversed, cancelled and unpaid entries do not contribute to available cash.</p><RecordBrowser label="transactions" items={history.map(r=>({id:r.id,title:r.title,code:r.detail,status:r.status,date:r.date}))}>{history.map(r=><details key={r.id} id={r.id} className={styles.row}><summary><span><strong>{r.href?<Link href={r.href}>{r.title}</Link>:r.title}</strong><small>{r.kind} · {String(r.date||'').slice(0,10)} · {r.status}</small></span><strong>{r.currency} {r.amount.toLocaleString('en-KE')}</strong></summary><div>{r.detail||'No additional notes recorded.'}</div></details>)}</RecordBrowser></section>
     {isProjectAdmin&&<section className="panel"><h2>Correct income transactions</h2>{revenue.filter((r:any)=>r.payment_status!=="cancelled").map((r:any)=><details key={r.id}><summary>{r.revenue_source} · KES {Number(r.amount).toLocaleString("en-KE")}{isMembershipRevenue(r)?" · Membership — review":""}</summary><FinanceCorrectionForm action={correctProjectTransaction} projectId={project.id} id={r.id} source="revenue" accounts={correctionAccounts}/></details>)}</section>}
-    <div className="panel"><h2>Membership payments and ledger</h2><p>See current member dues, enter a payment and view full payment references.</p><Link href="/finance">Open membership finance →</Link></div></div></AppShell>;
+    {isThirdCulture&&<div className="panel"><h2>Membership payments and ledger</h2><p>See current member dues, enter a payment and view full payment references.</p><Link href="/finance">Open membership finance →</Link></div>}</div></AppShell>;
   }
   if(!isProjectAdmin){
     const from=params.from||"";

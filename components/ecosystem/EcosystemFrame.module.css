@@ -431,3 +431,14 @@
 .projectChanger .project label{display:grid;gap:7px;color:#A1A1AA;font-size:12px}
 .projectChanger .project select{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;font-size:14px}
 .projectChanger .project button{min-height:44px;border-color:#FF6A0040;color:#FF6A00}
+
+/* A static full-viewport background behind every creator page, not a hero banner. */
+.creatorFrame{position:relative;isolation:isolate}
+.creatorScene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0b0b0e}
+.creatorScene picture,.creatorScene img{position:absolute;inset:0;display:block;width:100%;height:100%}
+.creatorScene img{object-fit:cover;object-position:60% center}
+.creatorScene[data-photo="true"] img{object-position:center 38%}
+.creatorScene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,11,.7),rgba(8,8,11,.46) 48%,rgba(8,8,11,.56)),linear-gradient(180deg,rgba(8,8,11,.12),rgba(8,8,11,.4));pointer-events:none}
+.creatorScene[data-photo="true"]::after{background:linear-gradient(90deg,rgba(8,8,11,.82),rgba(8,8,11,.62) 54%,rgba(8,8,11,.72)),linear-gradient(180deg,rgba(8,8,11,.05),rgba(8,8,11,.24))}
+.creatorFrame .sidebar{background:rgba(10,10,13,.48);border-color:#ffffff16}
+@media(max-width:760px){.creatorScene img{object-position:64% center}.creatorScene[data-photo="true"] img{object-position:center 38%}.creatorScene::after{background:rgba(8,8,11,.59)}.creatorScene[data-photo="true"]::after{background:rgba(8,8,11,.73)}}

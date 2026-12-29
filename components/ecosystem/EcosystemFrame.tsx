@@ -3,7 +3,9 @@ import {useAndroidRelease} from "../AndroidUpdateProvider";
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import {studioToolHref} from '../../lib/studioNavigation';
 import GlobalHeader from './GlobalHeader';
+import StudioPageBackground from './StudioPageBackground';
 import { selectProject } from '../../app/projects/actions';
 import {
   workspaceConfig,
@@ -19,6 +21,7 @@ export default function EcosystemFrame({
   active = 'listener',
   projects = [],
   projectId,
+  personal=false,
   canManageFinance = false,
   canCreateTrack = false,
   children,
@@ -27,6 +30,7 @@ export default function EcosystemFrame({
   active?: WorkspaceKind;
   projects?: { id: string; name?: string; code?: string }[];
   projectId?: string | null;
+  personal?: boolean;
   canManageFinance?: boolean;
   canCreateTrack?: boolean;
   children: React.ReactNode;
@@ -88,22 +92,22 @@ export default function EcosystemFrame({
         searchParams.get('tab') === 'For You')
     );
   };
-  const navigationLinks = active === 'artist'
+  const navigationLinks = personal && active==='artist' ? [{label:'My Studio',href:'/workspaces/artist'},{label:'My projects',href:'/projects'},{label:'Release music',href:'/billboard/submit'},{label:'My wallet',href:'/wallet'},{label:'Messages',href:'/messages'}] : active === 'artist'
     ? config.links.filter(link => canCreateTrack || link.label !== 'Upload to project')
     : canManageFinance ? [...config.links, ...(!config.links.some(link => link.href === '/finance') ? [{label: 'Finance', href: '/finance'}] : []), {label: 'Payments', href: '/payments'}] : config.links;
   const nav = (
     <>
       <div className={styles.context}>
-        <span>YOUR WORKSPACE</span>
+        <span>MY STUDIO</span>
         <strong>{config.label}</strong>
         <small>{config.description}</small>
       </div>
-      <nav aria-label="Workspace navigation" className={styles.links}>
+      <nav aria-label="Studio navigation" className={styles.links}>
         {navigationLinks.map((link, index) => (
           <Link
             prefetch={false}
             key={link.label}
-            href={workspaceHref(link.href, active)}
+            href={workspaceHref(personal?studioToolHref(link.href):link.href, active)}
             aria-current={matches(link.href) ? 'page' : undefined}
             onClick={() => setOpen(false)}
           >
@@ -114,14 +118,14 @@ export default function EcosystemFrame({
           </Link>
         ))}
       </nav>
-      {projects.length > 0 && (
+      {!personal && projects.length > 0 && (
         <section className={styles.projectCurrent} aria-label="Selected project">
           <small>CURRENT PROJECT</small>
           <strong>{projects.find(item=>item.id===projectId)?.name || projects[0].name || projects[0].code || 'Project'}</strong>
           {projects.length > 1 && !(active === "artist" && pathname === "/workspaces/artist") && <details className={styles.projectChanger}>
             <summary>Change project &amp; tracks</summary>
             <form action={selectProject} className={styles.project}>
-              <input type="hidden" name="next" value={active === 'artist' ? '/workspaces/artist' : pathname} />
+              <input type="hidden" name="next" value={pathname} />
               <label>Choose a project
                 <select name="project_id" key={projectId} defaultValue={projectId || projects[0].id}>
                   {projects.map(item=><option key={item.id} value={item.id}>{item.name || item.code}</option>)}
@@ -136,8 +140,8 @@ export default function EcosystemFrame({
         {active === 'artist' ? (
           <details className={styles.moreTools}>
             <summary>More artist tools</summary>
-            <Link prefetch={false} href="/people">Collaborators</Link>
-            <Link prefetch={false} href="/releases">Prepare project release</Link>
+            <Link prefetch={false} href={personal?studioToolHref("/people"):"/people"}>Collaborators</Link>
+            <Link prefetch={false} href={personal?studioToolHref("/releases"):"/releases"}>Prepare project release</Link>
             <Link prefetch={false} href="/professional-record">Professional record</Link>
             <Link prefetch={false} href="/opportunities">Opportunities</Link>
             <Link prefetch={false} href="/messages">Messages</Link>
@@ -162,7 +166,7 @@ export default function EcosystemFrame({
       </Link>
     </>
   );
-  const bottom = listening
+  const bottom = personal && active==='artist' ? [{label:'Studio',href:'/workspaces/artist'},{label:'Projects',href:'/projects'},{label:'Releases',href:'/billboard/submit'},{label:'Wallet',href:'/wallet'},{label:'Discover',href:'/fan'}] : listening
     ? [
         { label: 'Discover', href: '/fan' },
         { label: 'Artists', href: '/fan?tab=Artists' },
@@ -182,8 +186,10 @@ export default function EcosystemFrame({
         { label: 'My actions', href: '/my-actions' },
         { label: 'Listen', href: '/fan' },
       ];
+  const creatorBackground = Boolean(identity?.creator && active !== 'listener' && active !== 'admin');
   return (
-    <div className={styles.frame} data-fm-workspace={active}>
+    <div className={`${styles.frame} ${creatorBackground ? styles.creatorFrame : ''}`} data-fm-workspace={active}>
+      {creatorBackground && <StudioPageBackground photo={identity?.avatar || null}/>}
       <GlobalHeader
         identity={identity}
         active={active}
@@ -200,12 +206,12 @@ export default function EcosystemFrame({
               <>
                 <button
                   className={styles.backdrop}
-                  aria-label="Close workspace navigation"
+                  aria-label="Close studio navigation"
                   onClick={() => setOpen(false)}
                 />
                 <aside
                   className={styles.drawer}
-                  aria-label="Mobile workspace navigation"
+                  aria-label="Mobile studio navigation"
                 >
                   <button
                     type="button"

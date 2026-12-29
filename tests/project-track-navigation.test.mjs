@@ -8,7 +8,8 @@ test('artist sees all authorised projects, while tracks remain scoped to current
  const dash=read('lib/workspaceDashboard.ts');
  const nav=read('components/ProjectTracksNavigator.tsx');
  const action=read('app/projects/actions.ts');
- assert.match(home,/<ProjectTracksNavigator projects=\{availableProjects\}/);
+ assert.match(home,/workspace\.activeProjects\.filter\(Boolean\)/);
+ assert.match(home,/projectLink\(p.id,"\/production"\)/);
  assert.match(dash,/availableProjects:.*permittedIds.includes/);
  assert.match(nav,/action=\{selectProject\}/);
  assert.match(nav,/overviewPeriod\?`\/workspaces\/artist\?period=\$\{overviewPeriod\}`:"\/tracks"/);
