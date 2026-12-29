@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {studioToolHref} from '../../lib/studioNavigation';
 import GlobalHeader from './GlobalHeader';
+import StudioPageBackground from './StudioPageBackground';
 import { selectProject } from '../../app/projects/actions';
 import {
   workspaceConfig,
@@ -185,8 +186,10 @@ export default function EcosystemFrame({
         { label: 'My actions', href: '/my-actions' },
         { label: 'Listen', href: '/fan' },
       ];
+  const creatorBackground = Boolean(identity?.creator && active !== 'listener' && active !== 'admin');
   return (
-    <div className={styles.frame} data-fm-workspace={active}>
+    <div className={`${styles.frame} ${creatorBackground ? styles.creatorFrame : ''}`} data-fm-workspace={active}>
+      {creatorBackground && <StudioPageBackground photo={identity?.avatar || null}/>}
       <GlobalHeader
         identity={identity}
         active={active}
