@@ -165,7 +165,7 @@ export default function EcosystemFrame({
       </Link>
     </>
   );
-  const bottom = personal && active==='artist' ? [{label:'Studio',href:'/workspaces/artist'},{label:'Projects',href:'/projects'},{label:'Releases',href:'/billboard/submit'},{label:'Wallet',href:'/wallet'}] : listening
+  const bottom = personal && active==='artist' ? [{label:'Studio',href:'/workspaces/artist'},{label:'Projects',href:'/projects'},{label:'Releases',href:'/billboard/submit'},{label:'Wallet',href:'/wallet'},{label:'Discover',href:'/fan'}] : listening
     ? [
         { label: 'Discover', href: '/fan' },
         { label: 'Artists', href: '/fan?tab=Artists' },

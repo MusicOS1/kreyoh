@@ -6,13 +6,15 @@ import {getExperienceIdentity} from "../../lib/experienceIdentity";
 import {projectLink} from "../../lib/navigation";
 import {STUDIO_PROJECT_TOOLS} from "../../lib/studioNavigation";
 import {notFound} from "next/navigation";
+import AndroidDownloadLink from "../AndroidDownloadLink";
+import {loadStudioNumbers} from "../../lib/studioNumbers";
 import StudioClock from "./StudioClock";
 import StudioWallet from "./StudioWallet";
 import studio from "./MyStudio.module.css";
 import styles from "./ArtistHomePremium.module.css";
 const format=(n:number|null)=>n===null?"—":n.toLocaleString("en-KE");
 async function StudioNumbers(){
- const data=await loadArtistInsights(30);
+ const data=await loadStudioNumbers();
  return <div className={studio.metrics}>{[["Published releases",data.releases],["Total plays",data.totalPlays],["Followers",data.followers]].map(([label,value])=><div key={String(label)} className={studio.metric}><span>{label}</span><strong>{format(value as number|null)}</strong></div>)}</div>;
 }
 export default async function ArtistHomePremium({insightDays=30,insightsOpen=false}:{insightDays?:7|30|90;insightsOpen?:boolean}){
@@ -22,7 +24,7 @@ export default async function ArtistHomePremium({insightDays=30,insightsOpen=fal
  const name=workspace.profile?.full_name||identity.name;
  return <main className={studio.page}>
   <header className={studio.hero}><StudioClock name={name}/>{identity.avatar&&<img className={studio.avatar} src={identity.avatar} alt=""/>}</header>
-  <div className={studio.actions}><Link className={studio.primary} href="/projects?new=1#start-project">+ New project</Link><Link className={studio.secondary} href="/billboard/submit">Release music</Link><Link className={studio.secondary} href="/messages">Messages</Link></div>
+  <div className={studio.actions}><Link className={studio.primary} href="/projects?new=1#start-project">+ New project</Link><Link className={studio.secondary} href="/billboard/submit">Release music</Link><Link className={studio.secondary} href="/messages">Messages</Link><AndroidDownloadLink/></div>
   <section className={studio.section}><div className={studio.heading}><h2>My projects <small style={{color:"#999"}}>({projects.length})</small></h2><Link href="/projects">View all →</Link></div>
   {projects.length?<div className={studio.projects}>{projects.slice(0,6).map((p:any)=><Link className={studio.project} key={p.id} href={projectLink(p.id,"/production")}>{p.artwork_url?<img src={p.artwork_url} alt="" loading="lazy"/>:<span className={studio.art}>♫</span>}<span className={studio.copy}><strong>{p.name||p.code}</strong><small>{p.project_type||"Project"} · {p.current_stage||"Open project"}</small></span><span className={studio.arrow}>›</span></Link>)}</div>:<p className={studio.empty}>Your first project starts here. Create one or accept an invitation.</p>}</section>
   <section className={studio.section}><div className={studio.heading}><h2>My numbers</h2><Link href={insightsOpen?"/workspaces/artist":"/workspaces/artist?insights=1#your-insights"} aria-expanded={insightsOpen}>{insightsOpen?"Hide insights":"See insights →"}</Link></div><Suspense fallback={<p role="status">Loading your numbers…</p>}><StudioNumbers/></Suspense></section>

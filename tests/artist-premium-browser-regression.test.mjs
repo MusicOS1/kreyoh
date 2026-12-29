@@ -8,7 +8,7 @@ test("session3 browser regression checks current premium Artist Home, not remove
  assert.match(artist,/<StudioClock/);
  assert.match(artist,/h2>Your insights<\/h2>/);
  assert.match(artist,/h2>My projects/);
- assert.match(browser,/name:'My projects/);
+ assert.match(browser,/name:\/My projects/);
  assert.match(browser,/My wallet/);
  assert.match(browser,/projects\/choose/);
  assert.doesNotMatch(browser,/professional-track-/);
