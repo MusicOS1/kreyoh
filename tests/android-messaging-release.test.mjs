@@ -18,7 +18,7 @@ test('foreground alerts are private and do not overlap requests',()=>{
  assert.match(read('components/ecosystem/GlobalHeader.tsx'),/useMessageAlerts\(identity/);
 });
 test('versioned Android build and permanent certificate guard',()=>{
- assert.match(read('android/app/build.gradle'),/versionCode 5/);
+ assert.match(read('android/app/build.gradle'),/versionCode 6/);
  assert.match(read('android/app/src/main/java/ke/co/facktsafrica/music/PlatformActivity.java'),/FacktsMusicAndroid\/" \+ BuildConfig.VERSION_CODE/);
  const workflow=read('.github/workflows/android-permanent-signing.yml');
  assert.match(workflow,/environment: android-release/);

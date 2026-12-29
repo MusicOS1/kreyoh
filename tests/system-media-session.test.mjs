@@ -53,3 +53,37 @@ test("system controls are restricted to the persistent public player and do not 
  assert.match(player,/updateSystemPlaybackPosition/);
  assert.match(player,/next:\(\)=>nextTrack\(\)/);
 });
+test("native WebView bridge works even when browser MediaSession is unavailable",()=>{
+ const beforeWindow=globalThis.window,beforeNavigator=globalThis.navigator,beforeLocation=globalThis.location;
+ const listeners=new Map(),messages=[],calls=[];
+ globalThis.window={FacktsNativeMedia:{postMessage:message=>messages.push(JSON.parse(message))},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{}});
+ globalThis.location={origin:"https://music.facktsafrica.co.ke"};
+ try{
+  const clear=registerSystemMediaActions({play:()=>calls.push("play"),pause:()=>calls.push("pause"),previous:()=>calls.push("prev"),next:()=>calls.push("next"),stop:()=>calls.push("stop"),seek:seconds=>calls.push(seconds),seekBy:()=>{}});
+  updateSystemMediaTrack({title:"Track",artist:"Artist"});
+  updateSystemPlaybackState(true);updateSystemPlaybackPosition({duration:180,currentTime:32,playbackRate:1});
+  assert.equal(messages.at(-1).playing,true);assert.equal(messages.at(-1).title,"Track");assert.equal(messages.at(-1).position,32);
+  for(const action of ["pause","next","previous","play"])listeners.get("fm-native-media-command")({detail:{action}});
+  assert.deepEqual(calls,["pause","next","prev","play"]);
+  clear();assert.equal(messages.at(-1).type,"clear");assert.equal(listeners.size,0);
+ }finally{
+  if(beforeWindow===undefined)delete globalThis.window;else globalThis.window=beforeWindow;
+  if(beforeNavigator===undefined)delete globalThis.navigator;else Object.defineProperty(globalThis,"navigator",{configurable:true,value:beforeNavigator});
+  if(beforeLocation===undefined)delete globalThis.location;else globalThis.location=beforeLocation;
+ }
+});
+test("Android media notification is a native foreground service with a first-party-only bridge",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const base="android/app/src/main/java/ke/co/facktsafrica/music/";
+ const service=read(base+"PlaybackMediaService.java"),activity=read(base+"PlatformActivity.java"),manifest=read("android/app/src/main/AndroidManifest.xml");
+ assert.match(manifest,/android:foregroundServiceType="mediaPlayback"/);
+ assert.match(manifest,/FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
+ assert.match(activity,/isMainFrame \|\| !firstParty\(sourceOrigin\)/);
+ assert.match(activity,/WebViewCompat.addWebMessageListener/);
+ assert.match(service,/new MediaSession/);
+ assert.match(service,/new Notification.MediaStyle\(\)/);
+ assert.match(service,/startForeground\(NOTIFICATION/);
+ assert.match(service,/onSkipToNext\(\)\{dispatch\("next"/);
+ assert.match(service,/onSkipToPrevious\(\)\{dispatch\("previous"/);
+});

@@ -1,3 +1,7 @@
+import {cache} from "react";
+import {readAllRows} from "../../../lib/recordReads";
+import {creatorSlugs} from "../../../lib/creatorLinks";
+import {creatorShareMetadata} from "../../../lib/creatorShareMetadata";
 import { notFound, redirect } from "next/navigation";
 import FanPaymentPoint from "../../../components/FanPaymentPoint";
 import AppShell from "../../../components/AppShell";
@@ -29,18 +33,41 @@ function interviewEmbed(url:string){
  return null;
 }
 
+const fields="id,stage_name,nickname,avatar_url,hero_image_url,bio,epk_tagline,location,skills_genres,social_links,streaming_links,top_songs,photo_catalog,interview_title,interview_url,creator_types,profile_visibility,public_slug";
+const readableSlugs=cache(async()=>{
+ const admin=createAdminClient();
+ const result=await readAllRows(()=>admin.from("profiles").select("id,stage_name,nickname,public_slug").eq("profile_visibility","public").eq("account_status","active").order("id"));
+ return creatorSlugs(result.data||[]);
+});
+const publicCreator=cache(async(handle:string)=>{
+ const admin=createAdminClient();
+ const lookup=(column:string,value:string)=>admin.from("profiles").select(fields).eq(column,value).eq("profile_visibility","public").eq("account_status","active").maybeSingle();
+ let {data:profile}=await lookup("public_slug",handle);
+ if(!profile&&/^[0-9a-f-]{36}$/i.test(handle))({data:profile}=await lookup("id",handle));
+ if(!profile&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle)){
+  const id=[...(await readableSlugs())].find(([,slug])=>slug===handle)?.[0];
+  if(id)({data:profile}=await lookup("id",id));
+ }
+ if(!profile)return null;
+ return {profile,slug:profile.public_slug||(await readableSlugs()).get(profile.id)||profile.id};
+});
+export async function generateMetadata({params}:{params:Promise<{userId:string}>}){
+ const found=await publicCreator((await params).userId);
+ if(!found)return {title:"Artist unavailable",robots:{index:false,follow:false}};
+ const {profile,slug}=found;
+ return creatorShareMetadata({name:creatorDisplayName(profile),slug,avatar:imageUrl(profile.avatar_url),hero:imageUrl(profile.hero_image_url),tagline:clean(profile.epk_tagline),bio:clean(profile.bio)});
+}
 export default async function PublicCreatorPage({params,searchParams}:{params:Promise<{userId:string}>;searchParams:Promise<{songsPage?:string|string[];tab?:string|string[]}>}) {
  const {userId:handle}=await params,admin=createAdminClient();
- const fields="id,stage_name,nickname,avatar_url,hero_image_url,bio,epk_tagline,location,skills_genres,social_links,streaming_links,top_songs,photo_catalog,interview_title,interview_url,creator_types,profile_visibility,public_slug";
- let {data:profile}=await admin.from("profiles").select(fields).eq("public_slug",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle();
- if(!profile&&/^[0-9a-f-]{36}$/i.test(handle))({data:profile}=await admin.from("profiles").select(fields).eq("id",handle).eq("profile_visibility","public").eq("account_status","active").maybeSingle());
- if(!profile)notFound();
+ const found=await publicCreator(handle);
+ if(!found)notFound();
+ const {profile,slug}=found;
  const query=await searchParams;
- if(profile.public_slug&&handle!==profile.public_slug){
+ if(handle!==slug){
   const next=new URLSearchParams();
   if(typeof query.tab==="string")next.set("tab",query.tab);
   if(typeof query.songsPage==="string")next.set("songsPage",query.songsPage);
-  redirect("/creators/"+encodeURIComponent(profile.public_slug)+(next.size?"?"+next.toString():""));
+  redirect("/creators/"+encodeURIComponent(slug)+(next.size?"?"+next.toString():""));
  }
  const [published,sessionUser]=await Promise.all([chart(),viewer()]);
  const name=creatorDisplayName(profile),verifiedReleases=published.filter(song=>releaseHasArtist(song,profile.id,name));
@@ -66,7 +93,7 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
  const tabHref=(tab:string)=>`?tab=${tab}${songsPage>1?`&songsPage=${songsPage}`:""}`;
  // The artist's chosen profile photo takes precedence; never pick a gallery image.
  const portrait=imageUrl(profile.avatar_url)||imageUrl(profile.hero_image_url);
- const profilePath='/creators/'+encodeURIComponent(profile.public_slug||profile.id);
+ const profilePath='/creators/'+encodeURIComponent(slug);
  const [{data:follow},followerCount]=await Promise.all([
   sessionUser?admin.from('fan_music_library').select('item_id').eq('user_id',sessionUser.id).eq('kind','following').eq('item_id',profile.id).maybeSingle():Promise.resolve({data:null}),
   publicFollowerCount(admin,profile.id)

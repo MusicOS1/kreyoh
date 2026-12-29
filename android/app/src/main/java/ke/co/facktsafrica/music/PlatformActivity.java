@@ -28,6 +28,10 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 import android.view.Gravity;
 import android.view.WindowManager;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
+import org.json.JSONObject;
 
 public final class PlatformActivity extends Activity {
     private static final int PICK_FILE = 41;
@@ -69,6 +73,18 @@ public final class PlatformActivity extends Activity {
         root.addView(progress, new FrameLayout.LayoutParams(-1, 4, Gravity.TOP));
         setContentView(root);
         configure(web);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "FacktsNativeMedia", Collections.singleton(BuildConfig.BASE_URL),
+                (view, message, sourceOrigin, isMainFrame, reply) -> {
+                    if (!isMainFrame || !firstParty(sourceOrigin) || message.getData() == null || message.getData().length() > 8192) return;
+                    try {
+                        JSONObject payload = new JSONObject(message.getData());
+                        if ("clear".equals(payload.optString("type"))) PlaybackMediaService.clear(this);
+                        else if ("update".equals(payload.optString("type"))) PlaybackMediaService.publish(this, payload);
+                    } catch (Exception ignored) {}
+                });
+        }
+        PlaybackMediaService.attach(this::mediaCommand);
         push = new PushRegistration(this);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -80,6 +96,7 @@ public final class PlatformActivity extends Activity {
                 return route(Uri.parse(url));
             }
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
+                PlaybackMediaService.clear(PlatformActivity.this);
                 progress.setVisibility(View.VISIBLE);
                 showingError = false;
                 if (push != null) push.onNavigation(url);
@@ -167,6 +184,13 @@ public final class PlatformActivity extends Activity {
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.BASE_URL + "/");
         openPushIntent(getIntent());
+    }
+    private void mediaCommand(String action, double seconds) {
+        if (web == null || web.getUrl() == null || !firstParty(Uri.parse(web.getUrl()))) return;
+        try {
+            JSONObject detail = new JSONObject().put("action", action).put("seconds", seconds);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('fm-native-media-command',{detail:"+detail+"}));", null);
+        } catch (Exception ignored) {}
     }
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void showStartupBrand() {
@@ -276,6 +300,8 @@ public final class PlatformActivity extends Activity {
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         if (push != null) push.close();
+        PlaybackMediaService.detach();
+        PlaybackMediaService.clear(this);
         hideFullscreen(); root.removeView(web); web.destroy(); super.onDestroy();
     }
 }
