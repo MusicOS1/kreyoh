@@ -49,7 +49,7 @@ async function BillboardContent({searchParams}:{searchParams:Promise<ChartParams
  const week=new Date(currentChartWeek()+"T12:00:00+03:00");
  const dateLabel=new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(week);
  const isFiltered=Boolean(params.collection||params.artist||query);
- const catalogue=releases.map(r=>({id:r.id,title:r.title,artist_name:r.artist_name,has_cover:r.has_cover}));
+ const catalogue=filtered.map(r=>({id:r.id,title:r.title,artist_name:r.artist_name,has_cover:r.has_cover}));
  return <>
   {customHero?<div className="fm-billboard-custom">
    <ConfiguredFanHero hero={customHero}/>

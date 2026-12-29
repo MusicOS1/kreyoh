@@ -28,6 +28,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const artistsDirectory=useMemo(()=>publicProfiles.filter(artist=>artist.roles.includes('Artist')||releases.some(release=>releaseHasArtist(release,artist.id,artist.name))),[publicProfiles,releases]);
  const[tab,setTab]=useState(initialTab),[query,setQuery]=useState(''),[library,setLibrary]=useState(initialLibrary),[notice,setNotice]=useState(''),[pendingItems,setPendingItems]=useState<Set<string>>(()=>new Set()),[playlistName,setPlaylistName]=useState(''),[playlistId,setPlaylistId]=useState('');
  const [visibleCount,setVisibleCount]=useState(20);
+ const [collectionId,setCollectionId]=useState("");
  const [creatingPlaylist,setCreatingPlaylist]=useState(false),[itemNotices,setItemNotices]=useState<Record<string,string>>({});
  const playlistCreation=useRef(false);
  useEffect(()=>setVisibleCount(20),[tab,query,playlistId]);
@@ -45,7 +46,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const previousTab=useRef(initialTab);
  useEffect(()=>{if(previousTab.current!==initialTab){setTab(initialTab);previousTab.current=initialTab;}},[initialTab]);
  useEffect(()=>{if(progress.id&&progress.isPlaying)void remember(progress.id);},[progress.id,progress.isPlaying]);
- useEffect(()=>{if(tab==="Billboard")window.location.replace("/billboard");},[tab]);
+ useEffect(()=>{if(tab==="Billboard")router.replace("/billboard");},[tab]);
  const has=(kind:string,id:string)=>library.some(x=>x.kind===kind&&x.item_id===id);
  const artistHighlights=artistsDirectory.slice(0,8);
  // Show a real, published artist before any generic promotional artwork.
@@ -61,6 +62,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  function openArtist(id:string){const artist=publicArtistById.get(id);if(artist)router.push('/creators/'+encodeURIComponent(artist.slug||artist.id));}
  const lists=library.filter(x=>x.kind==='playlist');
  const collections=useMemo(()=>Array.from(new Map(releases.filter(r=>r.collection).map(r=>[`${r.artist_id}:${r.collection}`,{id:`${r.artist_id}:${r.collection}`,name:r.collection,artist:r.artist_name,songs:releases.filter(x=>x.artist_id===r.artist_id&&x.collection===r.collection)}])).values()),[releases]);
+ const selectedCollection=collections.find(c=>c.id===collectionId);
  const activeList=lists.find(x=>x.item_id===playlistId);
  const rows=useMemo(()=>{
   let source=[...releases];
@@ -132,11 +134,11 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
    setItemNotices(old=>({...old,[key]:message}));setNotice(message);return false;
   }finally{libraryRequests.current.delete(key);setPendingItems(new Set(libraryRequests.current));}
  }
- function playById(id:string){playSong(id,releases,library.filter(item=>item.kind==="saved").map(item=>item.item_id));}
- function play(r:Release){playById(r.id);}
+ function playById(id:string,source:Release[]=rows,label=activeList?.label||(query.trim()?"Search results":tab==="For You"?"Discover":tab)){playSong(id,source,library.filter(item=>item.kind==="saved").map(item=>item.item_id),label);}
+ function play(r:Release,source:Release[]=rows,label?:string){playById(r.id,source.length?source:[r],label);}
  async function remember(id:string){if(!userId||remembered.current.has(id))return;remembered.current.add(id);try{const result=await backgroundInteraction<{ok:boolean}>('library',{kind:'recent',id,enabled:true});if(result.ok)setLibrary(old=>[{kind:'recent',item_id:id,label:'',track_ids:[],updated_at:new Date().toISOString()},...old.filter(x=>x.kind!=='recent'||x.item_id!==id)]);else remembered.current.delete(id);}catch{remembered.current.delete(id);}}
  const tabs=userId?['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played']:['For You','Artists','Albums & EPs','Shows','Billboard'];
- const selectTab=(value:string)=>{if(value==="Billboard"){window.location.assign("/billboard");return;}setTab(value);setQuery('');};
+ const selectTab=(value:string)=>{if(value==="Billboard"){router.push("/billboard");return;}setTab(value);setQuery('');setCollectionId("");};
  const recent=library.filter(item=>item.kind==='recent').map(item=>releases.find(release=>release.id===item.item_id)).filter((item):item is Release=>Boolean(item)).slice(0,5);
  const spotlightTracks=spotlightArtist?releases.filter(r=>releaseHasArtist(r,spotlightArtist.id,spotlightArtist.name)).slice(0,4):[];
  const firstSpotlightTrack=spotlightTracks[0];
@@ -146,13 +148,13 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const matchingTracks=releases.filter(r=>[r.title,r.artist_name,r.collection||"",r.genre||""].join(" ").toLowerCase().includes(query.trim().toLowerCase())).slice(0,40);
  const currentRelease=releases.find(r=>r.id===progress.id)||null;
  const activeArtist=currentRelease?artistsDirectory.find(a=>releaseHasArtist(currentRelease,a.id,a.name)):null;
- const trackList=(tracks:Release[],isChart=false)=> <div className="fs-track-list">
+ const trackList=(tracks:Release[],isChart=false,sourceLabel?:string)=> <div className="fs-track-list">
   {tracks.slice(0,visibleCount).map((release,index)=><StreamTrackRow
     key={release.id} release={release} rank={isChart?index+1:undefined} userId={userId}
     active={progress.id===release.id} isPlaying={progress.isPlaying} liked={has("saved",release.id)}
     likePending={itemPending("saved",release.id)}
     onLike={()=>void change("saved",release.id,!has("saved",release.id))}
-    onPlay={()=>play(release)}
+    onPlay={()=>play(release,tracks,sourceLabel||(query.trim()?"Search results":tab==="My Library"?activeList?.label||"Liked songs":tab==="For You"?"Fresh releases":tab))}
     onArtist={verifiedArtistForRelease(release)?()=>openArtist(verifiedArtistForRelease(release)!.id):undefined}
     onSeek={time=>seek(release.id,time)} position={progress.position} duration={progress.duration}
     playlists={lists} playlistPending={id=>itemPending("playlist",id)}
@@ -166,7 +168,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  </div>;
  const shelf=(title:string,items:Release[])=>items.length>0&&<section className="fs-section" aria-label={title}>
    <div className="fs-section-heading"><h2>{title}</h2><button type="button" onClick={()=>selectTab("Albums & EPs")}>See all <ArrowUpRight size={16}/></button></div>
-   <div className="fs-album-shelf">{items.slice(0,5).map(r=><button type="button" key={r.id} onClick={()=>play(r)} className="fs-album-tile">
+   <div className="fs-album-shelf">{items.slice(0,5).map(r=><button type="button" key={r.id} onClick={()=>play(r,items,title)} className="fs-album-tile">
      <div className="fs-album-art">{r.has_cover?<img src={"/api/releases/"+r.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}<span className="fs-album-hover"><PlayIcon size={18}/></span></div>
      <strong>{r.title}</strong><span>{r.artist_name}</span>
    </button>)}</div>
@@ -200,7 +202,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
      <section className={"fm-discover-feature-zone"+(artworkOfWeek?" with-artwork":"")} aria-label="Discover featured music">
       <div className="fm-discover-artist-feature">
        <div className="fm-discover-feature-label"><span aria-hidden="true"/> IN THE SPOTLIGHT</div>
-       {hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<StreamArtistHero artist={spotlightArtist} track={firstSpotlightTrack} onPlay={playById}
+       {hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<StreamArtistHero artist={spotlightArtist} track={firstSpotlightTrack} onPlay={id=>playById(id,spotlightArtist?releases.filter(r=>releaseHasArtist(r,spotlightArtist.id,spotlightArtist.name)):[],spotlightArtist?.name||"Spotlight")}
         onOpen={openArtist} onFollow={id=>void change("following",id,!has("following",id))}
         following={Boolean(spotlightArtist&&has("following",spotlightArtist.id))}
         followPending={Boolean(spotlightArtist&&followPending(spotlightArtist.id))}
@@ -210,7 +212,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
      </section>
      {recent.length>0&&<section className="fs-section">
        <div className="fs-section-heading"><h2>Pick up where you left off</h2><button type="button" onClick={()=>selectTab("Recently played")}>History <ArrowUpRight size={16}/></button></div>
-       <div className="fs-recent">{recent.map(r=><button type="button" key={r.id} onClick={()=>play(r)}>
+       <div className="fs-recent">{recent.map(r=><button type="button" key={r.id} onClick={()=>play(r,recent,"Recently played")}>
         {r.has_cover?<img src={"/api/releases/"+r.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}
         <span><strong>{r.title}</strong><small>{r.artist_name}</small></span><PlayIcon size={18}/></button>)}</div>
       </section>}
@@ -226,18 +228,19 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
        {releases.length?trackList([...releases].sort((a,b)=>b.release_at.localeCompare(a.release_at)).slice(0,12)):<p className="fs-empty">Approved releases will appear here once published.</p>}
       </section>
     </div>}
-    {tab==="Artists"&&<div className="fs-main-view">{hero&&<ConfiguredFanHero hero={hero} fallbackImage={featured}/>}<ArtistDiscovery artists={artistsDirectory} releases={releases} onPlay={play}/></div>}
+    {tab==="Artists"&&<div className="fs-main-view">{hero&&<ConfiguredFanHero hero={hero} fallbackImage={featured}/>}<ArtistDiscovery artists={artistsDirectory} releases={releases} onPlay={(r,tracks)=>play(r,tracks,r.artist_name)}/></div>}
     {tab==="Albums & EPs"&&<div className="fs-main-view">
       {hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<div className="fs-page-heading"><span>THE CATALOGUE</span><h1>Albums &amp; EPs</h1><p>Discover real collections and releases from FACKTS artists.</p></div>}
+      {selectedCollection?<section className="fs-section"><div className="fs-section-heading"><button type="button" onClick={()=>setCollectionId("")}>← All collections</button><button type="button" onClick={()=>play(selectedCollection.songs[0],selectedCollection.songs,selectedCollection.name)}>Play all <PlayIcon size={16}/></button></div><h2>{selectedCollection.name}</h2><p>{selectedCollection.artist} · {selectedCollection.songs.length} songs</p>{trackList(selectedCollection.songs,false,selectedCollection.name)}</section>:<>
       {collections.length>0&&<section className="fs-section"><div className="fs-section-heading"><h2>Collections</h2><span>{collections.length} collections</span></div>
        <div className="fs-album-shelf">{collections.map(c=><button type="button" className="fs-album-tile" key={c.id}
-        onClick={()=>{setQuery(c.name);}}>
+        onClick={()=>{setCollectionId(c.id);setVisibleCount(20);}}>
         <div className="fs-album-art">{c.songs[0]?.has_cover?<img src={"/api/releases/"+c.songs[0].id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</div>
         <strong>{c.name}</strong><span>{c.artist} · {c.songs.length} tracks</span></button>)}</div>
       </section>}
       <section className="fs-section"><div className="fs-section-heading"><h2>All published music</h2><span>{releases.length} songs</span></div>
        {releases.length?trackList(releases):<p className="fs-empty">Published music will appear here.</p>}
-      </section>
+      </section></>}
     </div>}
     {tab==="Billboard"&&<div className="fs-main-view">{hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<div className="fs-page-heading">
       <span>THE FACKTS CHART</span><h1>Billboard</h1><p>Music making moves across the FACKTS community.</p></div>}

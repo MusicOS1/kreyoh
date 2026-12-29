@@ -36,7 +36,8 @@ export function publishedArtworkOfWeek(heroes:HeroCollection,releases:PublishedA
  const entry=artworkOfWeekSetting(heroes,releases);
  if(!entry.enabled)return null;
  const release=matchingRelease(entry,releases);
- const artwork=entry.image||(release?"/api/releases/"+release.id+"/media?kind=cover":"");
+ if(entry.releaseId&&!release)return null; // Do not attach old artwork to a missing or unpublished release.
+ const artwork=release?"/api/releases/"+release.id+"/media?kind=cover":entry.image;
  if(!artwork)return null; // Never publish the generic placeholder as featured art.
  const href=release?"/billboard/"+release.id:
   entry.ctaHref.startsWith("/")&&!entry.ctaHref.startsWith("//")?entry.ctaHref:

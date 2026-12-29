@@ -14,3 +14,13 @@ export function moveQueueTrack<T>(items:T[],from:number,to:number):T[]{
  if(from<0||from>=items.length||to<0||to>=items.length||from===to)return items;
  const next=[...items];const [item]=next.splice(from,1);next.splice(to,0,item);return next;
 }
+
+// Materialize the shuffled order so the displayed Up next list is the actual order.
+export function shuffleUpcoming<T>(items:T[],current:number,random=Math.random):T[]{
+ const next=[...items];
+ for(let i=next.length-1;i>current+1;i--){
+  const j=current+1+Math.floor(random()*(i-current));
+  [next[i],next[j]]=[next[j],next[i]];
+ }
+ return next;
+}

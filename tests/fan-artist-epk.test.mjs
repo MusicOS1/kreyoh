@@ -18,7 +18,7 @@ test("unlinked catalogue tracks are playable but never shown as a second profile
  const directory=source("components/ArtistDiscovery.tsx");
  assert.match(directory,/releaseHasArtist\(release,artist\.id,artist\.name\)/);
  assert.match(directory,/Unlinked catalogue releases/);
- assert.match(directory,/onPlay\(release\)/);
+ assert.match(directory,/onPlay\(release,tracks\)/);
  assert.doesNotMatch(directory,/catalogueOnly|onFollow\(/);
 });
 test("public creator mapping retains verified role, visibility and release attribution",()=>{

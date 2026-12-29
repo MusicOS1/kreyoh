@@ -32,7 +32,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
      <span className="fc-rank-kicker">{index===0?"NO. 1 THIS WEEK":"TOP THREE"}</span></div>
     <div className="fc-podium-art">
      {r.has_cover?<img src={cover(r)} alt={r.title+" artwork"} loading={index===0?"eager":"lazy"} decoding="async" fetchPriority={index===0?"high":"auto"}/>:<div className="fc-art-placeholder">♫</div>}
-     <button type="button" className="fc-art-play" onClick={()=>play(r.id,catalogue,savedIds)} aria-label={"Play "+r.title}>
+     <button type="button" className="fc-art-play" onClick={()=>play(r.id,catalogue,savedIds,"Billboard")} aria-label={"Play "+r.title}>
       <PlayIcon size={22}/></button>
     </div>
     <div className="fc-podium-text"><Link prefetch={false} href={releasePath(r)}><h2>{r.title}</h2></Link><p>{r.artistProfileHref?<Link prefetch={false} href={r.artistProfileHref} style={{color:'inherit'}}>{r.artist_name}</Link>:r.artist_name}</p>
@@ -47,7 +47,7 @@ export default function BillboardChart({entries,catalogue,savedIds,allCount,user
    {more.map(r=><article className="fc-chart-row" key={r.id}>
     <div className="fc-chart-rank" aria-label={"Rank "+r.position}>{String(r.position).padStart(2,"0")}</div>
     <div className="fc-chart-song">
-     <button type="button" className="fc-chart-cover" onClick={()=>play(r.id,catalogue,savedIds)} aria-label={"Play "+r.title}>
+     <button type="button" className="fc-chart-cover" onClick={()=>play(r.id,catalogue,savedIds,"Billboard")} aria-label={"Play "+r.title}>
       {r.has_cover?<img src={cover(r)} alt="" loading="lazy" decoding="async"/>:<span>♫</span>}
       <span className="fc-cover-play"><PlayIcon size={19}/></span>
      </button>

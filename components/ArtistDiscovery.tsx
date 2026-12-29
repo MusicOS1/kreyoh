@@ -6,7 +6,7 @@ import type {MusicArtist} from "../lib/musicArtistsTypes";
 import {releaseHasArtist} from "../lib/releaseArtistMatch";
 
 type Release={public_slug?:string|null;attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;has_cover:boolean;collection:string;genre?:string;release_at:string;votes:number};
-export default function ArtistDiscovery({artists,releases,onPlay}:{artists:MusicArtist[];releases:Release[];onPlay:(release:Release)=>void}){
+export default function ArtistDiscovery({artists,releases,onPlay}:{artists:MusicArtist[];releases:Release[];onPlay:(release:Release,tracks:Release[])=>void}){
  const [search,setSearch]=useState("");
  const [genre,setGenre]=useState("All");
  // Linked public profiles use exactly one route. Unlinked uploads stay releases, not synthetic artist profiles.
@@ -37,7 +37,7 @@ export default function ArtistDiscovery({artists,releases,onPlay}:{artists:Music
   })}</div>
   {!filtered.length&&<div className="fm-artist-empty">No public profiles match that search.</div>}
   {groups.length>0&&<section aria-label="Unlinked catalogue releases" className="fm-artist-releases fm-fan-artist-panel"><div className="fm-fan-artist-heading"><h3>More music</h3></div><p className="fm-fan-artist-subnote">Releases without a verified public creator profile.</p>
-   {groups.map(([key,tracks])=><details key={key} className="fm-unlinked-catalogue"><summary>{tracks[0].artist_name} · {tracks.length} {tracks.length===1?"track":"tracks"}</summary><div className="fm-artist-release-list">{tracks.map(release=><article key={release.id}><button type="button" className="fm-artist-release-cover" onClick={()=>onPlay(release)} aria-label={"Play "+release.title}>{release.has_cover?<img src={"/api/releases/"+release.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</button><div><strong>{release.title}</strong><small>{release.collection||"Single"}</small></div><button type="button" onClick={()=>onPlay(release)}>▶ Listen</button><Link href={releasePath(release)}>Details ↗</Link></article>)}</div></details>)}
+   {groups.map(([key,tracks])=><details key={key} className="fm-unlinked-catalogue"><summary>{tracks[0].artist_name} · {tracks.length} {tracks.length===1?"track":"tracks"}</summary><div className="fm-artist-release-list">{tracks.map(release=><article key={release.id}><button type="button" className="fm-artist-release-cover" onClick={()=>onPlay(release,tracks)} aria-label={"Play "+release.title}>{release.has_cover?<img src={"/api/releases/"+release.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</button><div><strong>{release.title}</strong><small>{release.collection||"Single"}</small></div><button type="button" onClick={()=>onPlay(release,tracks)}>▶ Listen</button><Link href={releasePath(release)}>Details ↗</Link></article>)}</div></details>)}
   </section>}
  </section>;
 }

@@ -73,10 +73,11 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
   sessionUser?admin.from('fan_music_library').select('item_id').eq('user_id',sessionUser.id).eq('kind','following').eq('item_id',profile.id).maybeSingle():Promise.resolve({data:null}),
   publicFollowerCount(admin,profile.id)
  ]);
+ const artistQueue=verifiedReleases.map(({id,title,artist_name,has_cover})=>({id,title,artist_name,has_cover}));
  const renderRelease=(song:(typeof verifiedReleases)[number])=><article key={song.id}>
    <Link className="fm-creator-release-art" href={releasePath(song)} aria-label={"View "+song.title}>{song.has_cover?<img src={"/api/releases/"+song.id+"/media?kind=cover"} alt=""/>:<span>♫</span>}</Link>
    <div className="epk-track-info"><Link className="epk-track-title" href={releasePath(song)}>{song.title}</Link>{hasPlayCount(song.plays)&&<small className="epk-track-plays">{formatPlayCount(song.plays)} {song.plays===1?"play":"plays"}</small>}</div>
-   <ReleaseAudienceActions releaseId={song.id} artistId={profile.id} userId={sessionUser?.id} listenOnly variant="artistTrack" releaseTitle={song.title}/>
+   <ReleaseAudienceActions releaseId={song.id} catalogue={artistQueue} queueSource={name} artistId={profile.id} userId={sessionUser?.id} listenOnly variant="artistTrack" releaseTitle={song.title}/>
  </article>;
  const content=<main className="public-creator-shell fm-mixtape-profile artist-epk"><style>{ARTIST_EPK_CSS}</style><div className="content creator-profile-page public-creator-page">
   <div className="fm-mixtape-profile-toolbar"><Link href="/creators">← Meet more artists</Link></div>
@@ -85,7 +86,7 @@ export default async function PublicCreatorPage({params,searchParams}:{params:Pr
     <div className="epk-fan-identity">
       <h1>{name}</h1>
       {identity&&<p className="epk-sound-meta">{identity}</p>}
-      <ReleaseAudienceActions key={profile.id} variant="artistHero" artistId={profile.id} artistName={name} profilePath={profilePath} supportHref={tabHref("support")} releaseId={verifiedReleases[0]?.id} userId={sessionUser?.id} following={Boolean(follow)} followerCount={followerCount} cataloguePlays={cataloguePlays}/>
+      <ReleaseAudienceActions key={profile.id} variant="artistHero" artistId={profile.id} artistName={name} profilePath={profilePath} supportHref={tabHref("support")} releaseId={verifiedReleases[0]?.id} catalogue={artistQueue} queueSource={name} userId={sessionUser?.id} following={Boolean(follow)} followerCount={followerCount} cataloguePlays={cataloguePlays}/>
     </div>
   </section>
   <nav className="fm-mixtape-profile-nav epk-section-tabs" aria-label="Artist profile sections">{tabs.map(tab=><Link key={tab.key} href={tabHref(tab.key)} scroll={false} prefetch={false} aria-current={activeTab===tab.key?"page":undefined}>{tab.label}</Link>)}</nav>

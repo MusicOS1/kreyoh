@@ -42,7 +42,7 @@ export async function saveFanHero(_prior:State,form:FormData):Promise<State>{
    if(error||!release||!release.has_cover)throw Error("Select artwork from a currently published release.");
   }
   const{error}=await admin.from("system_settings").upsert({
-    setting_key:heroKey(area),setting_value:payload,description:"FACKTS Music fan and public hero",
+    setting_key:heroKey(area),setting_value:releaseId?{...payload,image:""}:payload,description:"FACKTS Music fan and public hero",
     updated_by:user.id,updated_at:new Date().toISOString()
   },{onConflict:"setting_key"});
   if(error)throw Error("Hero could not be saved: "+error.message);

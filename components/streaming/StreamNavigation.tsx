@@ -10,6 +10,7 @@ const explore=[
  {id:"For You",label:"Discover",Icon:HomeIcon},
  {id:"Artists",label:"Artists",Icon:UsersIcon},
  {id:"Albums & EPs",label:"Albums & EPs",Icon:DiscIcon},
+ {id:"Billboard",label:"Billboard",Icon:ActivityIcon},
  {id:"Shows",label:"Shows",Icon:MicIcon},
 ] as const;
 const personal=[

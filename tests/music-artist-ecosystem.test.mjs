@@ -23,10 +23,10 @@ test("fans browse canonical artist profiles without leaving the current audio tr
  const experience=read("components/ListenerExperience.tsx");
  const discovery=read("components/ArtistDiscovery.tsx");
  assert.match(experience,/tab==="Artists"&&<div className="fs-main-view">\{hero&&<ConfiguredFanHero[\s\S]*?<ArtistDiscovery/);
- assert.match(experience,/onPlay=\{play\}/);
+ assert.match(experience,/onPlay=\{\(r,tracks\)=>play\(r,tracks,r.artist_name\)\}/);
  assert.match(read("components/ListeningProvider.tsx"),/started&&queue\.length>0/);
  assert.match(experience,/router\.push\(\x27\/creators\/\x27\+encodeURIComponent/);
- assert.match(discovery,/onPlay\(release\)/);
+ assert.match(discovery,/onPlay\(release,tracks\)/);
  assert.match(discovery,/Unlinked catalogue releases/);
 });
 test("only explicitly public artist profiles can be used for rich discovery",()=>{
