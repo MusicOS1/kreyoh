@@ -109,7 +109,7 @@ export default function GlobalHeader({
           <button
             className={styles.menuButton}
             type="button"
-            aria-label="Toggle workspace navigation"
+            aria-label="Toggle studio navigation"
             onClick={onMenu}
           >
             <MenuIcon size={18} />
@@ -136,7 +136,7 @@ export default function GlobalHeader({
           <>
             {active === 'listener' && creatorWorkspace && (
               <Link className={styles.workspaceShortcut} href={creatorWorkspace.href}>
-                My workspace
+                My Studio
               </Link>
             )}
             <Link
@@ -155,7 +155,7 @@ export default function GlobalHeader({
                 ref={trigger}
                 type="button"
                 className={styles.accountButton}
-                aria-label="Open account and workspaces"
+                aria-label="Open account and creative spaces"
                 aria-expanded={open}
                 aria-controls="fm-account-panel"
                 onClick={() => setOpen((value) => !value)}
@@ -174,14 +174,15 @@ export default function GlobalHeader({
                 <div
                   className={styles.panel}
                   id="fm-account-panel"
-                  aria-label="Account and workspaces"
+                  aria-label="Account and creative spaces"
                 >
                   <div className={styles.identity}>
                     <strong>{identity.name}</strong>
                     <small>One account. Your music and your work.</small>
                   </div>
                   <div className={styles.personal}>
-                    {creatorWorkspace&&<Link prefetch={false} href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My workspace</Link>}
+                    <Link prefetch={false} href="/wallet" onClick={()=>setOpen(false)}>My wallet</Link>
+                    {creatorWorkspace&&<Link prefetch={false} href={creatorWorkspace.href} onClick={()=>setOpen(false)}>My Studio</Link>}
                     <Link
                       prefetch={false}
                       href="/fan?tab=My%20Library"
@@ -207,7 +208,7 @@ export default function GlobalHeader({
                       </Link>
                     )}
                   </div>
-                  <p className={styles.label}>YOUR WORKSPACES</p>
+                  <p className={styles.label}>YOUR CREATIVE SPACES</p>
                   <form action={switchWorkspace} className={styles.workspaces}>
                     {visibleWorkspaceOptions(identity.workspaces).map((item) => (
                       <button

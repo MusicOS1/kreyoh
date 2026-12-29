@@ -16,29 +16,8 @@ export default async function WorkspaceDashboard({
   insightDays?:7|30|90;
   insightsOpen?:boolean;
 }) {
-  const { config, identity, projectIds, sections, metrics, projects, profile,trackRows,tracksUnavailable,canCreateTrack,canScheduleSession,canUploadBeat,hasProjects,availableProjects, projectOverview } =
-    await loadWorkspaceDashboard(kind);
-  // Artist Home is a single entry point. Only real, artist-owned data is shown.
-  if (kind === 'artist') {
-    const selectedProject=projects.find(item=>item.id===projectIds[0])||null;
-    return <EcosystemShell active={kind}>
-      <ArtistHomePremium
-        insightDays={insightDays}
-        insightsOpen={insightsOpen}
-        identity={identity}
-        profile={profile}
-        project={selectedProject}
-        availableProjects={availableProjects}
-        hasProjects={hasProjects}
-        canCreateTrack={canCreateTrack}
-        canScheduleSession={canScheduleSession}
-        canUploadBeat={canUploadBeat}
-        projectOverview={projectOverview}
-        recent={trackRows}
-        recentUnavailable={tracksUnavailable}
-      />
-    </EcosystemShell>;
-  }
+  if(kind==='artist')return <EcosystemShell active={kind} personal><ArtistHomePremium insightDays={insightDays} insightsOpen={insightsOpen}/></EcosystemShell>;
+  const { config, identity, projectIds, sections, metrics, projects, profile,trackRows,tracksUnavailable } = await loadWorkspaceDashboard(kind);
   return (
     <EcosystemShell active={kind}>
       <main className={styles.dashboard}>

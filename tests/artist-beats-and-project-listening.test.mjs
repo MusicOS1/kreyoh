@@ -13,8 +13,8 @@ const tracks=read('app/tracks/page.tsx');
 
 test('artist has visible Beat Library while beat upload remains role gated',()=>{
   assert.match(nav,/\['Beat Library', '\/beats'\]/);
-  assert.match(home,/Beat Library/);
-  assert.match(home,/canUploadBeat\?"\/beats\?upload=1#upload-beat"/);
+  assert.match(read("lib/studioNavigation.ts"),/Beat library/);
+  assert.match(home,/projects\/choose\?tool=/);
   assert.match(dashboardData,/canUploadBeat: Boolean\(projectIds.length\).*\['Super Admin','Project Lead','A&R','Producer'\]/);
   assert.match(beats,/id="upload-beat".*open=\{params.upload === "1"\}/);
   assert.match(beats,/canUpload && <details/);

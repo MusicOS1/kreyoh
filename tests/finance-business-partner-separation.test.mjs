@@ -77,7 +77,7 @@ test("existing bills, project reports, transactions, fan payments and artist stu
  assert.match(read("app/finance-office/(portal)/transactions/page.tsx"),/Managed-project money in & out/);
  assert.match(read("app/finance-office/(portal)/reports/page.tsx"),/Managed-project reports/);
  assert.match(read("app/finance-office/(portal)/fan-payments/page.tsx"),/Fan payment points/);
- assert.match(read("components/ecosystem/ArtistHomePremium.tsx"),/ProjectTracksNavigator/);
+ assert.match(read("components/ecosystem/ArtistHomePremium.tsx"),/STUDIO_PROJECT_TOOLS/);
  assert.match(read("components/ecosystem/EcosystemFrame.tsx"),/label: 'Finance'/);
 });
 

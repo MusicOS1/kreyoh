@@ -11,9 +11,11 @@ import {canEditProjectFinance} from '../../lib/financeAccess';
 export default async function EcosystemShell({
   children,
   active,
+  personal=false,
 }: {
   children: React.ReactNode;
   active?: WorkspaceKind;
+  personal?: boolean;
 }) {
   const [workspace, identity, cookieStore] = await Promise.all([
     getWorkspace(),
@@ -53,7 +55,8 @@ export default async function EcosystemShell({
           code?: string;
         }[]
       }
-      projectId={(workspace.project as any)?.id}
+      personal={personal}
+      projectId={personal?null:(workspace.project as any)?.id}
       canManageFinance={canEditProjectFinance(workspace.roles)}
       canCreateTrack={workspace.roles.some(role => ['Super Admin','Admin','Project Lead','A&R','Artist'].includes(role))}
     >
