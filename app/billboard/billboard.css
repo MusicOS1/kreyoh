@@ -244,3 +244,20 @@
 .fc-record-bar span{display:block;height:100%;background:#ff6a00}
 @media(max-width:900px){.fc-two-charts{grid-template-columns:1fr}.fc-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.fc-record-grid{grid-template-columns:1fr}.fc-editorial-hero{min-height:140px;padding:16px}.fc-artist-table,.fc-dual-panel .fc-chart-chartlist{padding-inline:10px}.fc-artist-row{grid-template-columns:30px minmax(0,1fr) 48px 36px;gap:6px}.fc-artist-photo{width:38px;height:38px}.fc-artist-link{gap:7px}.fc-artist-link strong{font-size:13px}.fc-dual-panel .fc-chart-row,.fc-dual-panel .fc-list-legend,.fc-two-charts .fc-chart-row,.fc-two-charts .fc-list-legend{grid-template-columns:31px minmax(0,1fr) 58px;gap:7px}.fc-compact-rank,.fc-dual-panel .fc-chart-rank{font-size:22px}.fc-dual-panel .fc-chart-cover{width:42px;height:42px}.fc-dual-panel .fc-chart-song-title strong{font-size:13px;white-space:normal;overflow-wrap:anywhere}}
+
+/* Artwork is edge to edge, independent of the global button padding. */
+.fm-chart-page .fc-chart-cover{padding:0!important;line-height:0;aspect-ratio:1;box-sizing:border-box;position:relative;overflow:hidden}
+.fm-chart-page .fc-chart-cover>img{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none;max-height:none;display:block;object-fit:cover!important;object-position:center;border-radius:inherit}
+.fm-chart-page .fc-cover-play{z-index:1}
+.fc-artist-row-link{color:inherit;text-decoration:none;cursor:pointer;border-radius:7px;transition:background .18s}
+.fc-artist-row-link:hover{background:#ffffff0c}
+.fc-artist-row-link:hover .fc-artist-link strong,.fc-artist-text-link:hover,.fc-record-row a:hover,.fc-artist-hero a:hover{color:#ffad71;text-decoration:underline;text-underline-offset:3px}
+.fc-artist-hero .fc-editorial-copy a::after{content:"";position:absolute;inset:0}
+.fc-artist-text-link,.fc-record-row a{color:inherit;text-decoration:none}
+.fc-editorial-copy p{margin:0}
+
+/* Recognisable studio photography behind the smoked glass, with sufficient text contrast. */
+.fm-chart-page{background-color:#0b0b0b;background-image:linear-gradient(120deg,rgba(10,9,8,.66),rgba(14,10,8,.48) 50%,rgba(10,9,8,.72)),url("/branding/billboard-studio.webp");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
+.fc-dual-panel{background:linear-gradient(145deg,#211c18d9,#171514dc 50%,#151515db);backdrop-filter:blur(5px)}
+.fc-record-card{background:linear-gradient(140deg,#28211cdd,#171717e0);backdrop-filter:blur(5px)}
+@media(max-width:600px){.fm-chart-page{background-image:linear-gradient(120deg,#0a0908b8,#0e0a0890 50%,#0a0908c2),url("/branding/billboard-studio-mobile.webp");background-attachment:scroll;background-size: auto 100vh;background-position:top center}}

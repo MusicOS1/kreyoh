@@ -28,3 +28,17 @@ test("both charts use real data and retain original fan actions and queue",()=>{
  for(const action of ["VoteButton","BillboardLike","ShareRelease","song-comments","useListening"])assert.ok(track.includes(action));
  assert.match(artist,/Official historical positions, peak ranks and weeks at No. 1 are not available yet/);
 });
+test("public artist navigation keeps verified profile links and resolves other credits server-side",()=>{
+ const mod={exports:{}};
+ new Function("module","exports",ts.transpileModule(read("lib/artistNavigation.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports);
+ const {artistCreditHref,releaseArtistHref}=mod.exports;
+ assert.equal(releaseArtistHref("song","/creators/kish254"),"/creators/kish254");
+ assert.equal(releaseArtistHref("song","//evil.test"),"/artist-for-release/song");
+ assert.equal(releaseArtistHref("song"),"/artist-for-release/song");
+ assert.equal(artistCreditHref("Kish & Co"),"/creators?q=Kish%20%26%20Co");
+ const route=read("app/artist-for-release/[id]/page.tsx");
+ assert.match(route,/from\("music_weekly_chart"\)/);assert.match(route,/publicReleaseProfiles\(\[release\]\)/);
+ assert.match(read("components/TrackPlaylist.tsx"),/releaseArtistHref\(selected.id,selected.artistProfileHref\)/);
+ assert.match(read("components/ArtistBillboard.tsx"),/<Link className="fc-artist-row fc-artist-row-link"/);
+ assert.match(read("app/billboard/billboard.css"),/fc-chart-cover>img\{position:absolute;inset:0/);
+});

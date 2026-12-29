@@ -5,7 +5,7 @@ import styles from './PersistentPlayer.module.css';
 import TrackPlaylist,{type PlaylistTrack} from "./TrackPlaylist";
 import {useMusicIdentity} from "./SessionExperience";
 import {readPreference,restoreListening} from "../lib/listeningState";
-export type PublicTrack={id:string;title:string;artist_name:string;has_cover:boolean};
+export type PublicTrack={id:string;title:string;artist_name:string;artistProfileHref?:string;has_cover:boolean};
 type Progress={id:string;position:number;duration:number;isPlaying:boolean};
 const empty:Progress={id:"",position:0,duration:0,isPlaying:false};
 const Context=createContext({progress:empty,play:(_id:string,_catalogue?:PublicTrack[],_saved?:string[],_source?:string)=>{},seek:(_id:string,_time:number)=>{}});
@@ -25,7 +25,7 @@ export default function ListeningProvider({children}:{children:React.ReactNode})
    const response=await fetch("/api/listening",{cache:"no-store"});if(!response.ok)return;
    const {releases,savedIds:loadedSavedIds}=await response.json();if(!alive||!Array.isArray(releases))return;
    setSavedIds(Array.isArray(loadedSavedIds)?loadedSavedIds.filter((id:unknown)=>typeof id==="string"):[]);
-   const tracks:PlaylistTrack[]=releases.map(r=>({id:r.id,title:r.title,subtitle:r.artist_name,src:`/api/releases/${r.id}/media`,artwork:r.has_cover?`/api/releases/${r.id}/media?kind=cover`:undefined,listened:false,eligible:false}));
+   const tracks:PlaylistTrack[]=releases.map(r=>({id:r.id,title:r.title,subtitle:r.artist_name,artistProfileHref:r.artistProfileHref,src:`/api/releases/${r.id}/media`,artwork:r.has_cover?`/api/releases/${r.id}/media?kind=cover`:undefined,listened:false,eligible:false}));
    const saved=restoreListening(readPreference(storageKey),tracks.map(t=>t.id));
    if(!seeded.current&&saved){setQueue(saved.ids.map(id=>tracks.find(t=>t.id===id)!).filter(Boolean));seeded.current=true;setQueueSource("Previous queue");setStarted(true);}
    if(pending.current&&tracks.some(t=>t.id===pending.current)){setQueue(tracks.filter(t=>t.id===pending.current));setQueueSource("Single release");seeded.current=true;setStarted(true);setPlayRequest({id:pending.current,nonce:++nonce.current});pending.current=null;}
@@ -44,7 +44,7 @@ export default function ListeningProvider({children}:{children:React.ReactNode})
    // Each explicit list owns its playback order, even when the old queue already contains the song.
    if(source!==queueSource||unique.length!==queue.length||unique.some((r,i)=>r.id!==queue[i]?.id)){
     seeded.current=true;pending.current=null;setQueueSource(source);
-    setQueue(unique.map(r=>({id:r.id,title:r.title,subtitle:r.artist_name,src:`/api/releases/${r.id}/media`,artwork:r.has_cover?`/api/releases/${r.id}/media?kind=cover`:undefined,listened:false,eligible:false})));
+    setQueue(unique.map(r=>({id:r.id,title:r.title,subtitle:r.artist_name,artistProfileHref:r.artistProfileHref,src:`/api/releases/${r.id}/media`,artwork:r.has_cover?`/api/releases/${r.id}/media?kind=cover`:undefined,listened:false,eligible:false})));
    }
    if(saved)setSavedIds(saved);
   }else if(!queue.some(t=>t.id===id)){

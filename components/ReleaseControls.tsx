@@ -32,7 +32,7 @@ export function ShareRelease({id,title,publicSlug}:{id:string;title:string;publi
 export function ReleaseVoteCount({id,count}:{id:string;count:number}){
  const[value,setValue]=useState(count);
  useEffect(()=>{const update=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail.id===id)setValue(current=>typeof detail.count==='number'?detail.count:Math.max(0,current+detail.delta));};window.addEventListener('fm-release-vote',update);return()=>window.removeEventListener('fm-release-vote',update);},[id]);
- return <span>{value} votes</span>;
+ return <span>{value} {value===1?"vote":"votes"}</span>;
 }
 
 export function BillboardLike({id,liked,count}:{id:string;liked:boolean;count:number}){
