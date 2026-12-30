@@ -24,3 +24,10 @@ export function shuffleUpcoming<T>(items:T[],current:number,random=Math.random):
  }
  return next;
 }
+
+// Shuffle a collection from a chosen first song, preserving every distinct item once.
+export function shuffleFrom<T extends {id:string}>(items:T[],firstId:string|undefined,random=Math.random):T[]{
+ const unique=[...new Map(items.map(item=>[item.id,item])).values()];
+ const selected=unique.find(item=>item.id===firstId);
+ return selected?shuffleUpcoming([selected,...unique.filter(item=>item.id!==firstId)],0,random):unique;
+}

@@ -12,6 +12,7 @@ const explore=[
  {id:"Albums & EPs",label:"Albums & EPs",Icon:DiscIcon},
  {id:"Billboard",label:"Billboard",Icon:ActivityIcon},
  {id:"Shows",label:"Shows",Icon:MicIcon},
+ {id:"Playlist of the Week",label:"The Rotation",Icon:LayersIcon},
 ] as const;
 const personal=[
  {id:"My Library",label:"Liked songs",Icon:MusicIcon},

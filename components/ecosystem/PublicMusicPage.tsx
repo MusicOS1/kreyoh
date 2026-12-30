@@ -1,5 +1,6 @@
 import {billboardSelections} from "../../lib/billboardGuest";
 import { chart, currentChartWeek } from '../../lib/community';
+import {playlistRotation} from '../../lib/playlistRotation';
 import { discoveryContent } from '../../lib/discoveryContent';
 import { publicMusicArtists } from '../../lib/musicArtists';
 import { fanHeroSettings } from '../../lib/fanHero';
@@ -8,7 +9,7 @@ import { returningUser } from '../../lib/returningUser';
 import { createAdminClient } from '../../lib/supabase/admin';
 import EcosystemFrame from './EcosystemFrame';
 import ListenerExperience from '../ListenerExperience';
-export default async function PublicMusicPage({initialTab='For You'}:{initialTab?:string}={}) {
+export default async function PublicMusicPage({initialTab='For You',edition}:{initialTab?:string;edition?:string}={}) {
   const [identity, music, editorial, artists, heroes, featuredArtist] =
     await Promise.allSettled([
       returningUser(),
@@ -33,6 +34,7 @@ export default async function PublicMusicPage({initialTab='For You'}:{initialTab
           .eq('week_start', currentChartWeek()),
       ])
     : [{ data: [] }, { data: [] }];
+  const rotation=await playlistRotation(music.status==='fulfilled'?music.value:[]);
   const selections=await billboardSelections(viewer?.id).catch(()=>({likedIds:[]}));
   const incomplete = [music, editorial, artists, heroes].some(
     (result) => result.status === 'rejected',
@@ -41,6 +43,9 @@ export default async function PublicMusicPage({initialTab='For You'}:{initialTab
     <EcosystemFrame identity={viewer} active="listener">
       <ListenerExperience
         initialTab={initialTab}
+        rotation={rotation.current}
+        rotationArchive={rotation.archive}
+        requestedEdition={edition}
         releases={music.status === 'fulfilled' ? music.value : []}
         editorial={editorial.status === 'fulfilled' ? editorial.value : []}
         artistsDirectory={artists.status === 'fulfilled' ? artists.value : []}

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useState} from "react";
 import TrackWaveform from "../TrackWaveform";
 import ReleaseComments from "../ReleaseComments";
 import MusicPlayCount from "../MusicPlayCount";
@@ -14,10 +15,11 @@ type Props={
  liked:boolean;onPlay:()=>void;
  onArtist?:()=>void;onSeek:(seconds:number)=>void;position:number;duration:number;
  playlists:Playlist[];onAddPlaylist:(id:string)=>void;playlistPending:(id:string)=>boolean;
- onMove?:(direction:-1|1)=>void;onRemove?:()=>void;isBillboard?:boolean;voted?:boolean;
+ onCreatePlaylist?:(title:string)=>void;onMove?:(direction:-1|1)=>void;onRemove?:()=>void;isBillboard?:boolean;voted?:boolean;
  notice?:string;
 };
-export default function StreamTrackRow({release,rank,userId,active,isPlaying,liked,onPlay,onArtist,onSeek,position,duration,playlists,onAddPlaylist,playlistPending,onMove,onRemove,isBillboard=false,voted=false,notice}:Props){
+export default function StreamTrackRow({release,rank,userId,active,isPlaying,liked,onPlay,onArtist,onSeek,position,duration,playlists,onAddPlaylist,playlistPending,onCreatePlaylist,onMove,onRemove,isBillboard=false,voted=false,notice}:Props){
+ const [newName,setNewName]=useState("");
  const reaction=useReleaseLike(release.id,liked,release.likes??0);
  const cover=release.has_cover?"/api/releases/"+release.id+"/media?kind=cover":null;
  const projectInfo=readBulkProjectDescription(release.description);
@@ -47,8 +49,9 @@ export default function StreamTrackRow({release,rank,userId,active,isPlaying,lik
     <div className="fs-track-menu">
      <Link href={"/billboard/"+encodeURIComponent(release.id)}>Open song page</Link>
      {userId&&playlists.length>0&&<label>Add to playlist<select aria-label={"Add "+release.title+" to playlist"} defaultValue="" onChange={e=>{if(e.target.value)onAddPlaylist(e.target.value);e.target.value="";}}>
-      <option value="">Choose playlist</option>{playlists.map(p=><option key={p.item_id} disabled={playlistPending(p.item_id)} value={p.item_id}>{p.label}</option>)}
+      <option value="">Choose playlist</option>{playlists.map(p=><option key={p.item_id} disabled={playlistPending(p.item_id)||p.track_ids.includes(release.id)} value={p.item_id}>{p.label}{p.track_ids.includes(release.id)?" · Added":""}</option>)}
      </select></label>}
+     {userId&&onCreatePlaylist&&<form onSubmit={e=>{e.preventDefault();const name=newName.trim();if(name){onCreatePlaylist(name);setNewName("");}}}><label>New playlist<input aria-label="New playlist name" value={newName} maxLength={60} required onChange={e=>setNewName(e.target.value)} placeholder="Playlist name"/></label><button type="submit">Create & add song</button></form>}
      {onMove&&<><button type="button" onClick={()=>onMove(-1)}>Move up</button><button type="button" onClick={()=>onMove(1)}>Move down</button></>}
      {onRemove&&<button type="button" onClick={onRemove}>Remove from playlist</button>}
     </div>

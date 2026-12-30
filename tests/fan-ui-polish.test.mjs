@@ -21,7 +21,8 @@ test("hero images are real FACKTS assets or published artwork, never generated f
  assert.match(file("components/streaming/StreamArtistHero.tsx"),/src=\{photo\}/);
  assert.match(file("app/billboard/page.tsx"),/BillboardChart/);
  assert.match(file("components/BillboardChart.tsx"),/api\/releases/);
- assert.match(file("app/billboard/\[releaseId\]/page.tsx"),/fm-billboard-hero-art/);
+ assert.match(file("app/billboard/\[releaseId\]/page.tsx"),/fm-song-page-background/);
+ assert.match(file("app/billboard/[releaseId]/page.tsx"),/\/api\/releases\/\$\{r\.id\}\/media\?kind=cover/);
  assert.match(file("app/fan/profile/page.tsx"),/fackts-creative-community\.jpg/);
 });
 test("private messaging retains identity, read states and permissions",()=>{

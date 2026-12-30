@@ -7,12 +7,14 @@ import {isFanProfile} from '../../lib/fanProfile';
 import {getWorkspace} from '../../lib/workspace';
 import {billboardSelections} from "../../lib/billboardGuest";
 import {chart,currentChartWeek} from '../../lib/community';
+import {playlistRotation} from '../../lib/playlistRotation';
 import ListenerExperience from '../../components/ListenerExperience';
 import FanShell from '../../components/FanShell';
 import AppShell from '../../components/AppShell';
-export default async function FanPage({searchParams}:{searchParams:Promise<{tab?:string}>}){
- const requestedTab=(await searchParams).tab||"For You";
- const initialTab=["For You","Artists","Albums & EPs","Shows","Billboard","My Library","Following","Recently played"].includes(requestedTab)?requestedTab:"For You";
+export default async function FanPage({searchParams}:{searchParams:Promise<{tab?:string;edition?:string}>}){
+ const params=await searchParams;
+ const requestedTab=params.tab||"For You";
+ const initialTab=["For You","Artists","Albums & EPs","Shows","Billboard","My Library","Following","Recently played","Playlist of the Week"].includes(requestedTab)?requestedTab:"For You";
  const{user,profile,admin,activeProjects}=await getWorkspace();
  // Music and message widgets must not crash the entire fan server render during a transient database error.
  const [chartResult,libraryResult,voteResult,messageResult,editorialResult,heroResult,artistResult,featuredArtistResult,likeResult]=await Promise.allSettled([
@@ -23,6 +25,7 @@ export default async function FanPage({searchParams}:{searchParams:Promise<{tab?
    discoveryContent(),fanHeroSettings(),publicMusicArtists(true),selectedDiscoverArtistId(),billboardSelections(user.id)
  ]);
  const releases=chartResult.status==="fulfilled"?chartResult.value:[];
+ const rotation=await playlistRotation(releases);
  const library=libraryResult.status==="fulfilled"?libraryResult.value:{data:[],error:new Error("Your library is unavailable.")};
  const votes=voteResult.status==="fulfilled"?voteResult.value:{data:[],error:new Error("Voting data is unavailable.")};
  const messages=messageResult.status==="fulfilled"?messageResult.value:{count:0};
@@ -46,6 +49,6 @@ export default async function FanPage({searchParams}:{searchParams:Promise<{tab?
  });
  const name=profile?.nickname||profile?.stage_name||profile?.full_name||'Listener';
  const fanOnly=isFanProfile(profile)&&!activeProjects?.length;
- const listening=<ListenerExperience initialTab={initialTab} editorial={editorial} heroSettings={heroSettings} artistsDirectory={artistsDirectory} followedCreators={followedCreators} featuredArtistId={selectedFeaturedArtistId} loadWarning={dataUnavailable?"Some music information could not be loaded right now. Please refresh in a moment.":undefined} releases={releases} userId={user.id} name={name} initialLibrary={library.data||[]} likedIds={likeResult.status==="fulfilled"?likeResult.value.likedIds:[]} votedIds={(votes.data||[]).map(x=>x.release_id)} unread={messages.count||0} showFanNav={fanOnly}/>;
+ const listening=<ListenerExperience rotation={rotation.current} rotationArchive={rotation.archive} requestedEdition={params.edition} initialTab={initialTab} editorial={editorial} heroSettings={heroSettings} artistsDirectory={artistsDirectory} followedCreators={followedCreators} featuredArtistId={selectedFeaturedArtistId} loadWarning={dataUnavailable?"Some music information could not be loaded right now. Please refresh in a moment.":undefined} releases={releases} userId={user.id} name={name} initialLibrary={library.data||[]} likedIds={likeResult.status==="fulfilled"?likeResult.value.likedIds:[]} votedIds={(votes.data||[]).map(x=>x.release_id)} unread={messages.count||0} showFanNav={fanOnly}/>;
  return <FanShell showBottomNav={false} name={name} activeTab={initialTab} avatarUrl={profile?.avatar_url}>{listening}</FanShell>;
 }
