@@ -261,3 +261,15 @@
 .fc-dual-panel{background:linear-gradient(145deg,#211c18d9,#171514dc 50%,#151515db);backdrop-filter:blur(5px)}
 .fc-record-card{background:linear-gradient(140deg,#28211cdd,#171717e0);backdrop-filter:blur(5px)}
 @media(max-width:600px){.fm-chart-page{background-image:linear-gradient(120deg,#0a0908b8,#0e0a0890 50%,#0a0908c2),url("/branding/billboard-studio-mobile.webp");background-attachment:scroll;background-size: auto 100vh;background-position:top center}}
+
+/* The release artwork is a full-page backdrop, not a hero banner. */
+.fm-song-page{position:relative;isolation:isolate;min-height:100dvh;width:100%;background:#0b0b0b;overflow:clip;color:#fff}
+.fm-song-page-background{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.fm-song-page-background img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.fm-song-page-background::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,11,.48),rgba(11,11,11,.74) 60%,rgba(11,11,11,.85)),linear-gradient(90deg,rgba(11,11,11,.42),transparent)}
+.fm-song-page .community-page.fm-chart-detail-page{position:relative;min-height:100dvh;background:transparent!important}
+.fm-song-page .fm-song-hero{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;min-height:clamp(210px,34vh,340px);padding:24px 0 20px!important;margin:0;border:0!important;background:transparent!important;box-shadow:none!important;color:#fff}
+.fm-song-page .fm-song-hero h1{font-size:clamp(2.5rem,6vw,5rem);line-height:1.06;max-width:100%;overflow-wrap:anywhere;text-shadow:0 2px 14px #0008;margin:8px 0}
+.fm-song-page .fm-song-hero p,.fm-song-page .fm-song-hero a{color:#f1f1f1;text-shadow:0 1px 5px #0009}
+.fm-song-page .community-card{background:rgba(15,15,15,.83);border-color:rgba(255,255,255,.16)}
+@media(max-width:600px){.fm-song-page .fm-song-hero{min-height:clamp(160px,26vh,230px);padding:16px 0!important}.fm-song-page .fm-song-hero h1{font-size:clamp(2.2rem,9vw,3.6rem)}}

@@ -42,7 +42,7 @@ export default async function Release({params}:{params:Promise<{releaseId:string
  const {primary,featured}=profiles.get(r.id)||{primary:null,featured:[]};
  if(count.error)console.error('release-play-count-unavailable',count.error);
  const plays=count.error?null:Number(count.data?.[0]?.plays||0);
- return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><main className="community-page fm-chart-detail-page"><Link href="/billboard">← FACKTS Billboard</Link><header className="billboard-hero fm-billboard-photo-hero"><img className="fm-billboard-hero-art" src={r.has_cover?`/api/releases/${r.id}/media?kind=cover`:"/branding/fackts-creator-sky.jpg"} alt=""/><span className="eyebrow">{r.debut?'FIRST RELEASE ON FACKTS':'FACKTS MUSIC RELEASE'}</span><h1>{r.title}</h1><p>{primary?<Link href={primary.href}>{r.artist_name}</Link>:r.artist_name}{r.explicit?' · Explicit':''}</p>{r.collection&&<Link href={`/billboard?collection=${encodeURIComponent(r.collection)}&artist=${r.artist_id}`}>{projectInfo?"Project: ":""}{r.collection} · Track {r.track_number}</Link>}
+ return <><Suspense fallback={<div style={{minHeight:64}} aria-hidden="true"/>}><PublicNavigation/></Suspense><div className="fm-song-page">{r.has_cover&&<div className="fm-song-page-background" aria-hidden="true"><img src={`/api/releases/${r.id}/media?kind=cover`} alt="" decoding="async" loading="eager"/></div>}<main className="community-page fm-chart-detail-page"><Link href="/billboard">← FACKTS Billboard</Link><header className="billboard-hero fm-song-hero"><span className="eyebrow">{r.debut?'FIRST RELEASE ON FACKTS':'FACKTS MUSIC RELEASE'}</span><h1>{r.title}</h1><p>{primary?<Link href={primary.href}>{r.artist_name}</Link>:r.artist_name}{r.explicit?' · Explicit':''}</p>{r.collection&&<Link href={`/billboard?collection=${encodeURIComponent(r.collection)}&artist=${r.artist_id}`}>{projectInfo?"Project: ":""}{r.collection} · Track {r.track_number}</Link>}
  {projectInfo&&(projectInfo.releaseContext||projectInfo.recordingQuality)&&<div className="fm-project-disclosure" aria-label="Recording disclosure">
   {projectInfo.releaseContext&&<span>{projectInfo.releaseContext}</span>}
   {projectInfo.recordingQuality&&<span>{projectInfo.recordingQuality}</span>}
@@ -59,5 +59,5 @@ export default async function Release({params}:{params:Promise<{releaseId:string
  {projectInfo&&(projectInfo.releaseContext||projectInfo.recordingQuality)&&<p className="fm-project-disclosure-note">Recording labels supplied by the uploader describe this version; they do not represent a FACKTS mastering or sound-quality certification.</p>}
  <p>{r.genre} · Released {new Date(r.release_at).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi'})}</p>
  <h3>Credits</h3><p className="preserve-lines">{r.credits||'Credits pending artist verification.'}</p></section>
- </main><PublicFooter/></>;
+ </main></div><PublicFooter/></>;
 }
