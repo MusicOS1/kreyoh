@@ -7,7 +7,7 @@ import {useEffect,useRef,useState} from "react";
 import {readPreference,writePreference,restoreListening} from "../lib/listeningState";
 import {useMusicIdentity} from "./SessionExperience";
 import {usePathname} from "next/navigation";
-import {moveQueueTrack,nextPlaybackIndex,shuffleUpcoming} from "../lib/playerQueue";
+import {moveQueueTrack,nextPlaybackIndex,shuffleUpcoming,shuffleFrom} from "../lib/playerQueue";
 import {backgroundInteraction} from "../lib/backgroundInteraction";
 import {registerSystemMediaActions,updateSystemMediaTrack,updateSystemPlaybackState,updateSystemPlaybackPosition,type SystemMediaActions} from "../lib/systemMediaSession";
 import {useReleaseLike} from "./ReleaseLikesProvider";
@@ -55,9 +55,9 @@ function PlayerGlyph({kind}:{kind:"shuffle"|"previous"|"play"|"pause"|"next"|"re
 
 export type PlaylistTrack={id:string;title:string;subtitle:string;artistProfileHref?:string;src:string;artwork?:string;ranking?:number;listened:boolean;eligible:boolean;finalScore?:number;communityScore?:number;arScore?:number;firstPlaceVotes?:number;};
 
-export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedStats=false,enableRanking=true,votingOpen=true,autoStart=false,compact=false,onTrackPlay,onProgress,onPlaybackChange,seekRequest,playRequest,persistenceKey,showSaveAction=false,initialSavedIds=EMPTY_SAVED_IDS,systemMediaControls=false,queueSource="Your listening queue"}:{tracks:PlaylistTrack[];resultsVisible?:boolean;showDetailedStats?:boolean;enableRanking?:boolean;votingOpen?:boolean;autoStart?:boolean;compact?:boolean;onTrackPlay?:(id:string)=>void;onProgress?:(id:string,position:number,duration:number)=>void;onPlaybackChange?:(id:string,playing:boolean)=>void;seekRequest?:{id:string;time:number;nonce:number};playRequest?:{id:string;nonce:number};persistenceKey?:string;showSaveAction?:boolean;initialSavedIds?:string[];systemMediaControls?:boolean;queueSource?:string}){
- const[current,setCurrent]=useState(()=>Math.max(0,tracks.findIndex(t=>t.id===playRequest?.id))),[localTracks,setLocalTracks]=useState(tracks),[notice,setNotice]=useState(""),[isPlaying,setIsPlaying]=useState(false),[expanded,setExpanded]=useState(false),[pending,setRankPending]=useState(false);
- const [shuffle,setShuffle]=useState(false),[repeat,setRepeat]=useState<"off"|"all"|"one">("off"),[speed,setSpeed]=useState(1),[position,setPosition]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(1);
+export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedStats=false,enableRanking=true,votingOpen=true,autoStart=false,compact=false,onTrackPlay,onProgress,onPlaybackChange,seekRequest,playRequest,persistenceKey,showSaveAction=false,initialSavedIds=EMPTY_SAVED_IDS,systemMediaControls=false,queueSource="Your listening queue"}:{tracks:PlaylistTrack[];resultsVisible?:boolean;showDetailedStats?:boolean;enableRanking?:boolean;votingOpen?:boolean;autoStart?:boolean;compact?:boolean;onTrackPlay?:(id:string)=>void;onProgress?:(id:string,position:number,duration:number)=>void;onPlaybackChange?:(id:string,playing:boolean)=>void;seekRequest?:{id:string;time:number;nonce:number};playRequest?:{id:string;nonce:number;forcePlay?:boolean;shuffle?:boolean};persistenceKey?:string;showSaveAction?:boolean;initialSavedIds?:string[];systemMediaControls?:boolean;queueSource?:string}){
+ const[current,setCurrent]=useState(()=>playRequest?.shuffle?0:Math.max(0,tracks.findIndex(t=>t.id===playRequest?.id))),[localTracks,setLocalTracks]=useState(()=>playRequest?.shuffle?shuffleFrom(tracks,playRequest.id):tracks),[notice,setNotice]=useState(""),[isPlaying,setIsPlaying]=useState(false),[expanded,setExpanded]=useState(false),[pending,setRankPending]=useState(false);
+ const [shuffle,setShuffle]=useState(Boolean(playRequest?.shuffle)),[repeat,setRepeat]=useState<"off"|"all"|"one">("off"),[speed,setSpeed]=useState(1),[position,setPosition]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(1);
  const {identity,ready}=useMusicIdentity();
 
  const pathname=usePathname();
@@ -74,10 +74,11 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
 
  const [sourceTracks,setSourceTracks]=useState(tracks);
  if(sourceTracks!==tracks){
-  setSourceTracks(tracks);setLocalTracks(tracks);
+  setSourceTracks(tracks);
   const id=systemMediaControls?playRequest?.id:localTracks[current]?.id;
-  setCurrent(Math.max(0,tracks.findIndex(t=>t.id===id)));
-  if(systemMediaControls)setShuffle(false);
+  const ordered=systemMediaControls&&playRequest?.shuffle?shuffleFrom(tracks,id):tracks;
+  setLocalTracks(ordered);setCurrent(Math.max(0,ordered.findIndex(t=>t.id===id)));
+  if(systemMediaControls){setShuffle(Boolean(playRequest?.shuffle));setRepeat("off");}
  }
  useEffect(()=>{played.current=[];history.current=[];playNextId.current=null;},[tracks]);
  useEffect(()=>{if(systemMediaControls&&window.matchMedia("(min-width:1100px)").matches&&["/fan","/listen"].includes(pathname))setExpanded(true);},[systemMediaControls,pathname]);
@@ -139,14 +140,14 @@ export default function TrackPlaylist({tracks,resultsVisible=false,showDetailedS
   if(index<0)return;
   processedCommand.current=playRequest.nonce;
   setCanResume(false);
-  if(index===current){const audio=audioRef.current;if(audio){if(audio.paused)audio.play().catch(()=>setIsPlaying(false));else audio.pause();}}
+  if(index===current){const audio=audioRef.current;if(audio){if(playRequest.forcePlay||audio.paused)audio.play().catch(()=>setIsPlaying(false));else audio.pause();}}
   else{autoPlayRef.current=true;setCurrent(index);}
  },[playRequest,localTracks,current]);
  if(!localTracks.length)return <div className="track-chart-empty">Add an audio version to a track and it will enter the listening room.</div>;
 
- function selectTrack(index:number,autoplay=true,restartCurrent=false){savePosition(true);setCanResume(false);const next=Math.max(0,Math.min(index,localTracks.length-1));setNotice("");if(next===current){const p=audioRef.current;if(!p)return;if(restartCurrent){p.currentTime=0;if(autoplay)p.play().catch(()=>setIsPlaying(false));}else togglePlayback();return;}autoPlayRef.current=autoplay;setCurrent(next);}
- function previousTrack(){if(audioRef.current&&audioRef.current.currentTime>3){audioRef.current.currentTime=0;return;}selectTrack(history.current.pop()??(current<=0?localTracks.length-1:current-1),true,true);}
- function advance(ended:boolean){const queued=localTracks.findIndex(t=>t.id===playNextId.current);const next=queued>=0?queued:systemMediaControls&&!ended&&current===localTracks.length-1&&repeat!=="all"?null:nextPlaybackIndex(localTracks.length,current,systemMediaControls?false:shuffle,repeat,played.current,ended);playNextId.current=null;if(next===null){if(ended)setIsPlaying(false);return;}if(next!==current){if(played.current.length>=localTracks.length-1)played.current=[];played.current.push(current);history.current.push(current);}selectTrack(next,true,true);}
+ function selectTrack(index:number,autoplay=true,restartCurrent=false){if(!restartCurrent)playNextId.current=null;savePosition(true);setCanResume(false);const next=Math.max(0,Math.min(index,localTracks.length-1));setNotice("");if(next===current){const p=audioRef.current;if(!p)return;if(restartCurrent){p.currentTime=0;if(autoplay)p.play().catch(()=>setIsPlaying(false));}else togglePlayback();return;}autoPlayRef.current=autoplay;setCurrent(next);}
+ function previousTrack(){if(audioRef.current&&audioRef.current.currentTime>3){audioRef.current.currentTime=0;return;}selectTrack(history.current.pop()??(current<=0?(repeat==="all"?localTracks.length-1:0):current-1),true,true);}
+ function advance(ended:boolean){const queued=localTracks.findIndex(t=>t.id===playNextId.current);const next=ended&&repeat==="one"?current:queued>=0?queued:systemMediaControls&&!ended&&current===localTracks.length-1&&repeat!=="all"?null:nextPlaybackIndex(localTracks.length,current,systemMediaControls?false:shuffle,repeat,played.current,ended);playNextId.current=null;if(next===null){if(ended)setIsPlaying(false);return;}if(next!==current){if(played.current.length>=localTracks.length-1)played.current=[];played.current.push(current);history.current.push(current);}selectTrack(next,true,true);}
  function moveTrack(index:number,target:number){const id=selected.id;const next=moveQueueTrack(localTracks,index,target);setLocalTracks(next);setCurrent(next.findIndex(t=>t.id===id));played.current=[];history.current=[];}
  function toggleShuffle(){
   played.current=[];

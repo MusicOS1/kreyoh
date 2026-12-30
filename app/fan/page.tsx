@@ -12,7 +12,7 @@ import FanShell from '../../components/FanShell';
 import AppShell from '../../components/AppShell';
 export default async function FanPage({searchParams}:{searchParams:Promise<{tab?:string}>}){
  const requestedTab=(await searchParams).tab||"For You";
- const initialTab=["For You","Artists","Albums & EPs","Shows","Billboard","My Library","Following","Recently played"].includes(requestedTab)?requestedTab:"For You";
+ const initialTab=["For You","Artists","Albums & EPs","Shows","Billboard","My Library","Following","Recently played","Playlist of the Week"].includes(requestedTab)?requestedTab:"For You";
  const{user,profile,admin,activeProjects}=await getWorkspace();
  // Music and message widgets must not crash the entire fan server render during a transient database error.
  const [chartResult,libraryResult,voteResult,messageResult,editorialResult,heroResult,artistResult,featuredArtistResult,likeResult]=await Promise.allSettled([

@@ -21,6 +21,7 @@ import ShowsLanding from './ShowsLanding';
 import StreamTrackRow from './streaming/StreamTrackRow';
 import ArtistDiscovery from './ArtistDiscovery';
 import {moveQueueTrack} from '../lib/playerQueue';
+import {weeklyPlaylist,resolvePlaylist} from '../lib/weeklyPlaylist';
 import {backgroundInteraction} from '../lib/backgroundInteraction';
 type Release={public_slug?:string|null;attributed_artist_profile_id?:string;explicit_artist_link?:boolean;featured_artist_ids?:string[];id:string;title:string;artist_id:string;artist_name:string;collection:string;description?:string;has_cover:boolean;release_at:string;votes:number;likes?:number;genre?:string};
 type Item={kind:string;item_id:string;label:string;track_ids:string[];updated_at:string};
@@ -54,7 +55,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  },[userId]);
  const contextKey=`fm-context:${userId||'public'}`;
  const contextReady=useRef(false);
- useEffect(()=>{const saved=readPreference<{tab?:string;query?:string;playlistId?:string}>(contextKey);if(!location.search&&saved){if(['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played'].includes(saved.tab||''))setTab(saved.tab!);if(typeof saved.query==='string')setQuery(saved.query.slice(0,200));if(initialLibrary.some(x=>x.kind==='playlist'&&x.item_id===saved.playlistId))setPlaylistId(saved.playlistId!);}contextReady.current=true;},[contextKey]);
+ useEffect(()=>{const saved=readPreference<{tab?:string;query?:string;playlistId?:string}>(contextKey);if(!location.search&&saved){if(['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played','Playlist of the Week'].includes(saved.tab||''))setTab(saved.tab!);if(typeof saved.query==='string')setQuery(saved.query.slice(0,200));if(initialLibrary.some(x=>x.kind==='playlist'&&x.item_id===saved.playlistId))setPlaylistId(saved.playlistId!);}contextReady.current=true;},[contextKey]);
  useEffect(()=>{if(contextReady.current)writePreference(contextKey,{tab,query,playlistId});},[contextKey,tab,query,playlistId]);
  const previousTab=useRef(initialTab);
  useEffect(()=>{if(previousTab.current!==initialTab){setTab(initialTab);previousTab.current=initialTab;}},[initialTab]);
@@ -77,6 +78,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
  const collections=useMemo(()=>Array.from(new Map(releases.filter(r=>r.collection).map(r=>[`${r.artist_id}:${r.collection}`,{id:`${r.artist_id}:${r.collection}`,name:r.collection,artist:r.artist_name,songs:releases.filter(x=>x.artist_id===r.artist_id&&x.collection===r.collection)}])).values()),[releases]);
  const selectedCollection=collections.find(c=>c.id===collectionId);
  const activeList=lists.find(x=>x.item_id===playlistId);
+ const weeklyTracks=useMemo(()=>resolvePlaylist(releases,weeklyPlaylist.trackIds),[releases]);
  const rows=useMemo(()=>{
   let source=[...releases];
   if(tab==='My Library')source=playlistId?source.filter(r=>library.find(x=>x.item_id===playlistId&&x.kind==='playlist')?.track_ids.includes(r.id)):source.filter(r=>liveLikes[r.id]?.changed?liveLikes[r.id].liked:likedSet.has(r.id)||library.some(x=>x.kind==='saved'&&x.item_id===r.id));
@@ -147,10 +149,21 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
    setItemNotices(old=>({...old,[key]:message}));setNotice(message);return false;
   }finally{libraryRequests.current.delete(key);setPendingItems(new Set(libraryRequests.current));}
  }
- function playById(id:string,source:Release[]=rows,label=activeList?.label||(query.trim()?"Search results":tab==="For You"?"Discover":tab)){playSong(id,source,library.filter(item=>item.kind==="saved").map(item=>item.item_id),label);}
+ async function addToList(id:string,releaseId:string){
+  const key="playlist:"+id;if(!userId||libraryRequests.current.has(key))return;
+  libraryRequests.current.add(key);setPendingItems(new Set(libraryRequests.current));
+  try{const result=await backgroundInteraction<{ok:boolean;error?:string;trackIds?:string[]}>("playlistAdd",{id,releaseId});
+   if(!result.ok||!result.trackIds)throw Error(result.error||"Could not add the song.");
+   setLibrary(old=>old.map(item=>item.kind==="playlist"&&item.item_id===id?{...item,track_ids:result.trackIds!,updated_at:new Date().toISOString()}:item));setNotice("Added to playlist.");
+  }catch(error){setNotice(error instanceof Error?error.message:"Could not add the song.");}
+  finally{libraryRequests.current.delete(key);setPendingItems(new Set(libraryRequests.current));}
+ }
+ function playById(id:string,source:Release[]=rows,label=activeList?.label||(query.trim()?"Search results":tab==="For You"?"Discover":tab),mode?:"start"|"shuffle"){playSong(id,source,library.filter(item=>item.kind==="saved").map(item=>item.item_id),label,mode);}
+ function launchList(source:Release[],label:string,shuffle=false){if(source.length)playById(source[0].id,source,label,shuffle?"shuffle":"start");}
+ async function createPlaylist(title:string,trackIds:string[]=[]){const name=title.trim();if(!name||playlistCreation.current)return;playlistCreation.current=true;setCreatingPlaylist(true);const id=crypto.randomUUID();try{if(await change("playlist",id,true,name,trackIds)){setPlaylistId(id);setTab("My Library");setQuery("");setPlaylistName("");}}finally{playlistCreation.current=false;setCreatingPlaylist(false);}}
  function play(r:Release,source:Release[]=rows,label?:string){playById(r.id,source.length?source:[r],label);}
  async function remember(id:string){if(!userId||remembered.current.has(id))return;remembered.current.add(id);try{const result=await backgroundInteraction<{ok:boolean}>('library',{kind:'recent',id,enabled:true});if(result.ok)setLibrary(old=>[{kind:'recent',item_id:id,label:'',track_ids:[],updated_at:new Date().toISOString()},...old.filter(x=>x.kind!=='recent'||x.item_id!==id)]);else remembered.current.delete(id);}catch{remembered.current.delete(id);}}
- const tabs=userId?['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played']:['For You','Artists','Albums & EPs','Shows','Billboard'];
+ const tabs=userId?['For You','Artists','Albums & EPs','Shows','Billboard','My Library','Following','Recently played','Playlist of the Week']:['For You','Artists','Albums & EPs','Shows','Billboard'];
  const selectTab=(value:string)=>{if(value==="Billboard"){router.push("/billboard");return;}setTab(value);setQuery('');setCollectionId("");};
  const recent=library.filter(item=>item.kind==='recent').map(item=>releases.find(release=>release.id===item.item_id)).filter((item):item is Release=>Boolean(item)).slice(0,5);
  const spotlightTracks=spotlightArtist?releases.filter(r=>releaseHasArtist(r,spotlightArtist.id,spotlightArtist.name)).slice(0,4):[];
@@ -169,7 +182,8 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
     onArtist={verifiedArtistForRelease(release)?()=>openArtist(verifiedArtistForRelease(release)!.id):undefined}
     onSeek={time=>seek(release.id,time)} position={progress.position} duration={progress.duration}
     playlists={lists} playlistPending={id=>itemPending("playlist",id)}
-    onAddPlaylist={id=>{const list=lists.find(l=>l.item_id===id);if(list)void change("playlist",id,true,list.label,[...new Set([...list.track_ids,release.id])]);}}
+    onAddPlaylist={id=>void addToList(id,release.id)}
+    onCreatePlaylist={title=>void createPlaylist(title,[release.id])}
     onMove={tab==="My Library"&&activeList?direction=>{const index=activeList.track_ids.indexOf(release.id);const next=index+direction;if(index>=0&&next>=0&&next<activeList.track_ids.length)void change("playlist",activeList.item_id,true,activeList.label,moveQueueTrack(activeList.track_ids,index,next));}:undefined}
     onRemove={tab==="My Library"&&activeList?()=>void change("playlist",activeList.item_id,true,activeList.label,activeList.track_ids.filter(id=>id!==release.id)):undefined}
     isBillboard={isChart} voted={votedIds.includes(release.id)}
@@ -221,6 +235,7 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
       </div>
       {artworkOfWeek&&<ArtworkOfTheWeek feature={artworkOfWeek}/>}
      </section>
+     {weeklyTracks.length>0&&<section className="fs-weekly-feature"><div className="fs-playlist-mosaic">{weeklyTracks.slice(0,4).map(r=><img key={r.id} src={r.has_cover?`/api/releases/${r.id}/media?kind=cover`:"/branding/fackts-music-mark.webp"} loading="lazy" alt=""/>)}</div><div><span className="fs-weekly-kicker">PLAYLIST OF THE WEEK</span><h2>{weeklyPlaylist.name}</h2><p>{weeklyPlaylist.description}</p><div className="fs-playlist-actions"><button type="button" onClick={()=>launchList(weeklyTracks,weeklyPlaylist.name)}><PlayIcon size={18}/> Play</button><Link href="/listen?tab=Playlist%20of%20the%20Week">View playlist · {weeklyTracks.length} songs</Link></div></div></section>}
      {recent.length>0&&<section className="fs-section">
        <div className="fs-section-heading"><h2>Pick up where you left off</h2><button type="button" onClick={()=>selectTab("Recently played")}>History <ArrowUpRight size={16}/></button></div>
        <div className="fs-recent">{recent.map(r=><button type="button" key={r.id} onClick={()=>play(r,recent,"Recently played")}>
@@ -258,21 +273,23 @@ export default function ListenerExperience({releases,userId,name,initialTab='For
       {rows.length?trackList(rows,true):<p className="fs-empty">The chart will appear once live releases are available.</p>}
     </div>}
     {tab==="Shows"&&<div className="fs-main-view"><ShowsLanding items={editorial}/></div>}
+    {tab==="Playlist of the Week"&&<div className="fs-main-view"><Link href="/listen?tab=For%20You">← Discover</Link><section className="fs-weekly-feature"><div className="fs-playlist-mosaic">{weeklyTracks.slice(0,4).map(r=><img key={r.id} src={r.has_cover?`/api/releases/${r.id}/media?kind=cover`:"/branding/fackts-music-mark.webp"} alt=""/>)}</div><div><span className="fs-weekly-kicker">PLAYLIST OF THE WEEK · {weeklyPlaylist.edition}</span><h1>{weeklyPlaylist.name}</h1><p>{weeklyPlaylist.description}</p><p>Curated by FACKTS Music · {weeklyTracks.length} songs</p><div className="fs-playlist-actions"><button disabled={!weeklyTracks.length} onClick={()=>launchList(weeklyTracks,weeklyPlaylist.name)}><PlayIcon size={18}/> Play</button><button disabled={!weeklyTracks.length} onClick={()=>launchList(weeklyTracks,weeklyPlaylist.name,true)}>Shuffle</button>{userId?<button disabled={!weeklyTracks.length||has("playlist",weeklyPlaylist.id)||itemPending("playlist",weeklyPlaylist.id)} onClick={()=>void change("playlist",weeklyPlaylist.id,true,weeklyPlaylist.name,weeklyTracks.map(r=>r.id))}>{has("playlist",weeklyPlaylist.id)?"Saved":"Save to library"}</button>:<Link href="/login?next=%2Flisten%3Ftab%3DPlaylist%2520of%2520the%2520Week">Sign in to save</Link>}</div></div></section>{weeklyTracks.length?trackList(weeklyTracks,false,weeklyPlaylist.name):<p className="fs-empty">The selected releases are currently unavailable.</p>}</div>}
     {tab==="My Library"&&<div className="fs-main-view">{hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<div className="fs-page-heading"><span>YOUR SPACE</span><h1>Your library</h1>
       <p>Your favourite music, playlists and artists. Available when signed in.</p></div>}
      <section className="fs-library-controls">
       <div className="fs-library-pills"><button type="button" aria-pressed={!playlistId} onClick={()=>setPlaylistId("")}>♥ Liked songs</button>
        {lists.map(l=><button key={l.item_id} type="button" aria-pressed={playlistId===l.item_id} onClick={()=>setPlaylistId(l.item_id)}>{l.label}</button>)}
       </div>
-      <form onSubmit={async e=>{e.preventDefault();if(playlistCreation.current)return;playlistCreation.current=true;setCreatingPlaylist(true);const title=playlistName;try{if(await change("playlist",crypto.randomUUID(),true,title,[]))setPlaylistName(prev=>prev===title?"":prev);}finally{playlistCreation.current=false;setCreatingPlaylist(false);}}}>
+      <form onSubmit={e=>{e.preventDefault();void createPlaylist(playlistName);}}>
        <label className="fs-sr-only" htmlFor="fs-playlist-name">Playlist name</label>
        <input id="fs-playlist-name" value={playlistName} onChange={e=>setPlaylistName(e.target.value)} required maxLength={60} placeholder="New playlist name"/>
        <button type="submit" disabled={creatingPlaylist}>{creatingPlaylist?"Creating…":"+ Create playlist"}</button>
       </form>
       {activeList&&<button type="button" className="fs-delete-playlist" disabled={itemPending("playlist",activeList.item_id)}
-       onClick={async()=>{if(await change("playlist",activeList.item_id,false))setPlaylistId("");}}>Delete playlist</button>}
+       onClick={async()=>{if(window.confirm(`Delete "${activeList.label}"? This only removes the playlist.`)&&await change("playlist",activeList.item_id,false))setPlaylistId("");}}>Delete playlist</button>}
      </section>
-     {rows.length?trackList(rows):<div className="fs-empty">Your library is ready. Like a track or add one to a playlist to see it here.</div>}
+     <section className="fs-playlist-header"><h2>{activeList?.label||"Liked songs"}</h2><p>{rows.length} {rows.length===1?"song":"songs"}</p><div className="fs-playlist-actions"><button type="button" disabled={!rows.length} onClick={()=>launchList(rows,activeList?.label||"Liked songs")}><PlayIcon size={18}/> Play</button><button type="button" disabled={!rows.length} onClick={()=>launchList(rows,activeList?.label||"Liked songs",true)}>Shuffle</button>{activeList&&<button type="button" onClick={()=>{setTab("For You");setQuery("");}}>Find songs</button>}</div></section>
+     {rows.length?trackList(rows):<div className="fs-empty">{activeList?"This playlist is empty. Find songs and add them from the song menu.":"Like a track to start your collection."}</div>}
     </div>}
     {(tab==="Following"||tab==="Recently played")&&<div className="fs-main-view">{hero?<ConfiguredFanHero hero={hero} fallbackImage={featured}/>:<div className="fs-page-heading">
       <span>YOUR MUSIC</span><h1>{tab==="Following"?"Following":"Recently played"}</h1><p>{tab==="Following"?"Latest music from artists you follow.":"Return to the music you listened to."}</p></div>}

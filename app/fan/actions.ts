@@ -31,6 +31,21 @@ export async function updateFanLibrary(kind:string,id:string,enabled:boolean,lab
 }
 
 export async function addReleaseToPlaylist(id:string,releaseId:string){
- try{if(!uuidPattern.test(id)||!uuidPattern.test(releaseId))throw Error('Invalid playlist.');const{user,admin}=await communityAccount();const{error}=await admin.rpc('add_release_to_playlist',{p_user:user.id,p_playlist:id,p_release:releaseId});if(error)throw Error(error.message);return{ok:true};}
+ try{if(!uuidPattern.test(id)||!uuidPattern.test(releaseId))throw Error('Invalid playlist.');const{user,admin}=await communityAccount();
+  const {data:release,error:releaseError}=await admin.from('music_weekly_chart').select('id').eq('id',releaseId).maybeSingle();
+  if(releaseError||!release)throw Error('This song is no longer available.');
+  // Compare-and-set avoids losing changes from another tab. The user ID is always server-derived.
+  for(let attempt=0;attempt<4;attempt++){
+   const {data:row,error}=await admin.from('fan_music_library').select('track_ids,label,updated_at').eq('user_id',user.id).eq('kind','playlist').eq('item_id',id).maybeSingle();
+   if(error||!row)throw Error('This playlist is no longer available.');
+   const ids:string[]=Array.isArray(row.track_ids)?row.track_ids:[];
+   if(ids.includes(releaseId))return {ok:true,trackIds:ids};
+   if(ids.length>=200)throw Error('This playlist already has 200 songs.');
+   const next=[...new Set([...ids,releaseId])];
+   const {data:updated,error:writeError}=await admin.from('fan_music_library').update({track_ids:next,updated_at:new Date().toISOString()}).eq('user_id',user.id).eq('kind','playlist').eq('item_id',id).eq('track_ids','{'+ids.join(',')+'}').eq('updated_at',row.updated_at).select('track_ids').maybeSingle();
+   if(writeError)throw Error('Could not add the song. Try again.');
+   if(updated)return {ok:true,trackIds:updated.track_ids};
+  }
+  throw Error('Playlist changed on another device. Please try again.');}
  catch(error){return{ok:false,error:error instanceof Error?error.message:'Could not update playlist.'};}
 }

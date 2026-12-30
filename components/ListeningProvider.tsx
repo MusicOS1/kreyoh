@@ -8,11 +8,11 @@ import {readPreference,restoreListening} from "../lib/listeningState";
 export type PublicTrack={id:string;title:string;artist_name:string;artistProfileHref?:string;has_cover:boolean};
 type Progress={id:string;position:number;duration:number;isPlaying:boolean};
 const empty:Progress={id:"",position:0,duration:0,isPlaying:false};
-const Context=createContext({progress:empty,play:(_id:string,_catalogue?:PublicTrack[],_saved?:string[],_source?:string)=>{},seek:(_id:string,_time:number)=>{}});
+const Context=createContext({progress:empty,play:(_id:string,_catalogue?:PublicTrack[],_saved?:string[],_source?:string,_mode?:"start"|"shuffle")=>{},seek:(_id:string,_time:number)=>{}});
 export const useListening=()=>useContext(Context);
 export default function ListeningProvider({children}:{children:React.ReactNode}) {
  const {identity,ready}=useMusicIdentity();
- const [queue,setQueue]=useState<PlaylistTrack[]>([]),[savedIds,setSavedIds]=useState<string[]>([]),[started,setStarted]=useState(false),[progress,setProgress]=useState(empty),[playRequest,setPlayRequest]=useState<{id:string;nonce:number}>(),[seekRequest,setSeekRequest]=useState<{id:string;time:number;nonce:number}>();
+ const [queue,setQueue]=useState<PlaylistTrack[]>([]),[savedIds,setSavedIds]=useState<string[]>([]),[started,setStarted]=useState(false),[progress,setProgress]=useState(empty),[playRequest,setPlayRequest]=useState<{id:string;nonce:number;forcePlay?:boolean;shuffle?:boolean}>(),[seekRequest,setSeekRequest]=useState<{id:string;time:number;nonce:number}>();
  const [queueSource,setQueueSource]=useState("Your listening queue");
  const seeded=useRef(false),queueRequested=useRef(false),lastScope=useRef<string|null>(null);
  const pending=useRef<string|null>(null),nonce=useRef(0),scope=identity?.id||"public";
@@ -38,11 +38,14 @@ export default function ListeningProvider({children}:{children:React.ReactNode})
  },[ready,scope]);
  useEffect(()=>{document.body.classList.toggle("has-music-player",started);return()=>document.body.classList.remove("has-music-player");},[started]);
  useEffect(()=>{const stop=()=>{seeded.current=false;setStarted(false);setQueue([]);setProgress(empty);pending.current=null;};window.addEventListener("fm-signed-out",stop);return()=>window.removeEventListener("fm-signed-out",stop);},[]);
- const controls=useMemo(()=>({progress,play:(id:string,catalogue?:PublicTrack[],saved?:string[],source="Music")=>{
+ const controls=useMemo(()=>({progress,play:(id:string,catalogue?:PublicTrack[],saved?:string[],source="Music",mode?:"start"|"shuffle")=>{
+  let forcePlay=Boolean(mode);
   if(catalogue?.some(r=>r.id===id)){
    const unique=[...new Map(catalogue.map(r=>[r.id,r])).values()];
    // Each explicit list owns its playback order, even when the old queue already contains the song.
-   if(source!==queueSource||unique.length!==queue.length||unique.some((r,i)=>r.id!==queue[i]?.id)){
+   if(mode||source!==queueSource||unique.length!==queue.length||unique.some((r,i)=>r.id!==queue[i]?.id)){
+    forcePlay=true;
+    if(mode==="shuffle")id=unique[Math.floor(Math.random()*unique.length)].id;
     seeded.current=true;pending.current=null;setQueueSource(source);
     setQueue(unique.map(r=>({id:r.id,title:r.title,subtitle:r.artist_name,artistProfileHref:r.artistProfileHref,src:`/api/releases/${r.id}/media`,artwork:r.has_cover?`/api/releases/${r.id}/media?kind=cover`:undefined,listened:false,eligible:false})));
    }
@@ -50,7 +53,7 @@ export default function ListeningProvider({children}:{children:React.ReactNode})
   }else if(!queue.some(t=>t.id===id)){
    pending.current=id;window.dispatchEvent(new Event("fm-request-public-queue"));return;
   }
-  setStarted(true);setPlayRequest({id,nonce:++nonce.current});
+  setStarted(true);setPlayRequest({id,nonce:++nonce.current,forcePlay,shuffle:mode==="shuffle"});
  },seek:(id:string,time:number)=>{if(queue.some(t=>t.id===id))setSeekRequest({id,time,nonce:++nonce.current});}}),[queue,queueSource,progress]);
 
  // A private project player takes audio focus; the shared public player survives route changes.
