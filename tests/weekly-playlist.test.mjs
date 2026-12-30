@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';import {test} from 'node:test';import assert from 'node:assert/strict';import ts from 'typescript';
-async function load(path){const code=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;return import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));}
+async function load(path){const code=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;return import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));}
 const {rotationStart,makeRotation,resolvePlaylist,editionId}=await load('../lib/weeklyPlaylist.ts');const {shuffleFrom,nextPlaybackIndex}=await load('../lib/playerQueue.ts');
 const catalogue=Array.from({length:80},(_,i)=>({id:String(i),artist_name:"Artist "+i%12,release_at:"2026-12-01T00:00:00Z",created_at:"2026-12-01T00:00:00Z"}));
 test('Nairobi fortnight boundary and unique stable edition identifiers',()=>{assert.equal(rotationStart(Date.parse("2027-01-10T20:59:59Z")),"2026-12-28");assert.equal(rotationStart(Date.parse("2027-01-10T21:00:00Z")),"2027-01-11");assert.notEqual(editionId("2026-12-28"),editionId("2027-01-11"));});
