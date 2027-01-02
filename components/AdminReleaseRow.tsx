@@ -31,6 +31,7 @@ export default function AdminReleaseRow({release}:{release:any}){
     <span className="fm-release-preview-art" style={coverUrl?{backgroundImage:"url("+coverUrl+")"}:undefined} aria-hidden="true">♫</span>
     <div className="fm-release-preview-info">
      <audio controls preload="none" src={"/api/releases/"+release.id+"/media"}/>
+     {release.audio_key&&<p><a href={"/api/releases/"+release.id+"/download"}>Download original audio ↓</a></p>}
      {release.description&&<p className="preserve-lines">{release.description}</p>}
      <strong>Credits</strong>
      <p className="preserve-lines">{release.credits||"No credits supplied"}</p>
