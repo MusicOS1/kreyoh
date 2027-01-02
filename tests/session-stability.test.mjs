@@ -92,7 +92,7 @@ test('a cryptographically valid but remotely revoked session does not loop away 
 });
 
 test('public song links and cover previews stay accessible when signed out, but submission stays protected',async()=>{
- for(const path of ['/billboard/uradi','/billboard/a-song-artist-2','/billboard/0005ba5e-92a5-44e4-abee-e7d0644a1333','/api/releases/0005ba5e-92a5-44e4-abee-e7d0644a1333/share-cover']){
+ for(const path of ['/billboard/uradi','/billboard/a-song-artist-2','/billboard/0005ba5e-92a5-44e4-abee-e7d0644a1333','/api/releases/0005ba5e-92a5-44e4-abee-e7d0644a1333/share-cover','/api/releases/0005ba5e-92a5-44e4-abee-e7d0644a1333/lyrics']){
   const r=await request(path,{refresh:false});assert.equal(r.status,200,path);assert.equal(r.headers.get('location'),null,path);
  }
  for(const path of ['/billboard/submit','/billboard/uradi/private','/tracks'])assert.equal(new URL((await request(path,{refresh:false})).headers.get('location')).pathname,'/login');

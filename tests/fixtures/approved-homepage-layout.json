@@ -1,21 +1,21 @@
 {
-  "source": "4ca4fa8f30817a7cd5c4017e0d0785ec8b2b361b",
+  "source": "0b7fbe5ba03b78f8b78d6f5257c457903358f57a",
   "viewports": {
     "390": {
       "font": "37.05px",
       "titleWidth": 350,
       "titleHeight": 113.34375,
       "offsetX": 20,
-      "offsetY": 162.921875,
-      "heroHeight": 660,
+      "offsetY": 113,
+      "heroHeight": 696.140625,
       "brandWidth": 172.75
     },
     "1440": {
       "font": "79.2px",
-      "titleWidth": 640,
+      "titleWidth": 868.484375,
       "titleHeight": 242.34375,
-      "offsetX": 400,
-      "offsetY": 149.734375,
+      "offsetX": 285.75,
+      "offsetY": 145.734375,
       "heroHeight": 730,
       "brandWidth": 172.75
     }

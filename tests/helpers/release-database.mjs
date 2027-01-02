@@ -1,12 +1,19 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {productionDatabase,addVersion,readyEvidence,mutate,pid,lead,artist,outsider,track} from './production-database.mjs';
 export {pid,lead,artist,outsider,track};
-export async function releaseDatabase(){
+export async function releaseDatabase({publicCatalogue=false}={}){
  const db=await productionDatabase();
  await db.exec(`alter table profiles add column profile_visibility text default 'public',add column nickname text,add column public_slug text;update profiles set creator_types=array['Artist'] where id='${artist}';
  create table control_room_admins(user_id uuid primary key,active boolean,permissions text[]);
  insert into control_room_admins values('${outsider}',true,array['music']);`);
  for(const name of ['20261010191541_public_releases_and_member_messages.sql','20261011163144_fan_music_library.sql','20261011195500_music_release_comments.sql',readdirSync('supabase/migrations').find(x=>x.endsWith('_release_audience_workflow.sql'))])await db.exec(readFileSync('supabase/migrations/'+name,'utf8'));
+ // Session 4 exercises the current public catalogue, not the 2026 launch schema.
+ if(publicCatalogue){
+  await db.exec("create table auth.users(id uuid primary key); insert into auth.users select id from profiles");
+  for(const name of ['20261102_music_catalogue_attributions.sql','20261208203000_public_release_slugs.sql','20261222104000_public_billboard_engagement.sql','20270102210000_public_release_lyrics.sql'])await db.exec(readFileSync('supabase/migrations/'+name,'utf8'));
+  await db.exec(readFileSync('tests/fixtures/play-accounting.sql','utf8'));
+  await db.query("update profiles set stage_name='Test Artist',public_slug='test-artist' where id=$1",[artist]);
+ }
  const master=await addVersion(db,'master','Approved master.wav');
  await db.query("update project_assets set review_status='approved' where id=$1",[master.id]);
  await readyEvidence(db);

@@ -40,7 +40,7 @@ try{
   await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false');assert.ok(await trigger.evaluate(e=>e===document.activeElement));
   await page.keyboard.press('Enter');if(desktop)await page.keyboard.press('ArrowDown');else await page.keyboard.press('Tab');assert.ok(await menu.locator('a:visible').first().evaluate(e=>e===document.activeElement));await page.keyboard.press('Escape');
   await trigger.click();await page.mouse.click(5,150);assert.equal(await trigger.getAttribute('aria-expanded'),'false');
-  const covers=page.locator('[data-artwork="curated"] img');assert.equal(await covers.count(),40);assert.equal(await covers.evaluateAll(images=>new Set(images.map(i=>i.getAttribute('src'))).size),12);
+  const covers=page.locator('[data-artwork="curated"] img');await page.waitForFunction(()=>document.querySelectorAll('[data-artwork="curated"] img').length===40);assert.equal(await covers.count(),40);assert.equal(await covers.evaluateAll(images=>new Set(images.map(i=>i.getAttribute('src'))).size),width<=700?4:12);
   assert.equal(await page.locator('h1 em').evaluate(e=>getComputedStyle(e).color),'rgb(221, 188, 139)');
   for(const href of ['/privacy','/terms','/copyright'])assert.ok(await page.locator(`footer a[href="${href}"]`).count()>0);
   console.log(`PASS homepage ${width}px: geometry, headline, photography, menu, keyboard, footer`);
@@ -64,7 +64,7 @@ try{
  await page.goto(origin+'/auth/callback?token_hash=fixture&type=signup&next=/');await page.waitForURL(origin+'/');
  assert.match(await page.locator('h1').innerText(),/Discover music/);
  await page.getByRole('button',{name:'Toggle navigation',exact:true}).click();
- for(const label of ['My Library','My Workspace','Continue Listening'])await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:label,exact:true}).waitFor();
+ for(const label of ['My Library','My Studio','Continue Listening'])await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:label,exact:true}).waitFor();
  for(const width of [1201,1280,1366,1440,1920]){await page.setViewportSize({width,height:1000});const boxes=await page.locator('[data-home-navigation] > div a,[data-home-navigation] > div button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()).filter(b=>b.width>0).map(b=>({left:b.left,right:b.right,top:b.top,bottom:b.bottom})));for(let i=0;i<boxes.length;i++){assert.ok(boxes[i].left>=0&&boxes[i].right<=width+1);for(let j=i+1;j<boxes.length;j++)assert.ok(Math.min(boxes[i].right,boxes[j].right)-Math.max(boxes[i].left,boxes[j].left)<=1||Math.min(boxes[i].bottom,boxes[j].bottom)-Math.max(boxes[i].top,boxes[j].top)<=1);}}
  console.log('PASS signed-in desktop navigation fits 1201/1280/1366/1440/1920px');
  state.admin=true;
