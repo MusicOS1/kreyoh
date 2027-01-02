@@ -2,7 +2,7 @@ import {mockSupabase} from './mock-supabase.mjs';
 import {pid,lead,engineer,artist,outsider} from './production-database.mjs';
 export function productionRest(db,options={}){
  const users=[[lead,'lead'],[engineer,'engineer'],[artist,'artist'],[outsider,'outsider'],...(options.extraUsers||[])].map(([id,name])=>({id,aud:'authenticated',role:'authenticated',email:name+'@example.test',created_at:new Date().toISOString(),email_confirmed_at:new Date().toISOString(),app_metadata:{provider:'email',providers:['email']},user_metadata:{full_name:'Test '+name,creator_types:['Fan']}}));
- const tables=new Set([...(options.extraTables||[]),'profiles','projects','project_members','member_roles','roles','tracks','project_assets','project_tasks','platform_events','activity_log','notifications','track_contributors','track_split_plans','track_splits','track_rights_checks','track_operational_issues','studio_sessions','session_participants','production_uploads','beats','beat_claims','session_contributions','project_budgets','project_expenses','revenue_records','commercial_opportunities','project_membership_accounts','project_membership_transactions','project_updates','project_documents','beat_assignments','beat_interests',...(options.releases?['music_releases','music_weekly_chart','release_review_events','fan_music_library','music_votes','music_release_comments']:[])]);
+ const tables=new Set([...(options.extraTables||[]),'profiles','projects','project_members','member_roles','roles','tracks','project_assets','project_tasks','platform_events','activity_log','notifications','track_contributors','track_split_plans','track_splits','track_rights_checks','track_operational_issues','studio_sessions','session_participants','production_uploads','beats','beat_claims','session_contributions','project_budgets','project_expenses','revenue_records','commercial_opportunities','project_membership_accounts','project_membership_transactions','project_updates','project_documents','beat_assignments','beat_interests',...(options.releases?['music_releases','music_weekly_chart','release_review_events','fan_music_library','music_votes','music_release_comments','music_release_likes','billboard_guest_reactions','music_catalogue_attributions','music_release_lyrics','music_play_sessions']:[])]);
  let rejectRegistration=false,sessionOutage=false;
  function matches(row,url){return [...url.searchParams].every(([key,value])=>{
   if(['select','order','limit','offset','on_conflict'].includes(key))return true;
@@ -13,7 +13,12 @@ export function productionRest(db,options={}){
   if(value==='is.null')return row[key]==null;
   if(value==='not.is.null')return row[key]!=null;
   if(value.startsWith('gte.')||value.startsWith('lte.')){const stamp=new Date(row[key]).valueOf(),bound=new Date(value.slice(4)).valueOf();return row[key]!=null && (value.startsWith('gte.')?stamp>=bound:stamp<=bound);}
-  if(value.startsWith('eq.'))return String(row[key])===value.slice(3);
+  if(value.startsWith('eq.')){
+   const expected=value.slice(3),actual=row[key];
+   if(Array.isArray(actual))return '{'+actual.join(',')+'}'===expected;
+   if(actual instanceof Date)return /^\d{4}-\d{2}-\d{2}$/.test(expected)?actual.toISOString().slice(0,10)===expected:actual.getTime()===Date.parse(expected);
+   return String(actual)===expected;
+  }
   if(value.startsWith('neq.'))return String(row[key])!==value.slice(4);
   if(value.startsWith('in.('))return value.slice(4,-1).split(',').includes(String(row[key]));
   if(value.startsWith('like.'))return String(row[key]).startsWith(value.slice(5).replace('%',''));
@@ -26,6 +31,7 @@ export function productionRest(db,options={}){
   if(options.releases && url.pathname.includes('/rpc/')){const b=JSON.parse(body);try{let result;
    if(table==='release_mutate')result=await db.query('select release_mutate($1,$2,$3,$4,$5,$6) result',[b.p_actor,b.p_action,b.p_release,b.p_revision,b.p_data,b.p_request]);
    else if(table==='release_requirements'||table==='release_public_eligible')result=await db.query(`select ${table}($1) result`,[b.p_release]);
+   else if(table==='public_release_play_counts'){send(200,(await db.query('select * from public_release_play_counts($1)',[b.p_release_ids])).rows);return true;}
    else if(table==='release_engagement')result=await db.query('select release_engagement($1,$2) result',[b.p_actor,b.p_release]);
    else if(table==='set_music_vote')result=await db.query('select set_music_vote($1,$2,$3) result',[b.p_user,b.p_release,b.p_vote]);
    else if(table==='add_release_to_playlist')result=await db.query('select add_release_to_playlist($1,$2,$3) result',[b.p_user,b.p_playlist,b.p_release]);
@@ -48,11 +54,14 @@ export function productionRest(db,options={}){
    const payload=JSON.parse(body);rows=[];
    for(const row of Array.isArray(payload)?payload:[payload]){
     const columns=Object.keys(row);if(columns.some(c=>!/^\w+$/.test(c)))throw new Error('Invalid fixture column');
-    try{const result=await db.query(`insert into ${table}(${columns.join(',')})values(${columns.map((_,i)=>'$'+(i+1)).join(',')}) returning *`,Object.values(row));rows.push(...result.rows);}catch(error){send(400,{message:error.message,code:error.code});return true;}
+    try{const conflict=(url.searchParams.get('on_conflict')||'').split(',').filter(Boolean);
+    const resolution=req.headers.prefer?.includes('resolution=ignore-duplicates')?'ignore':req.headers.prefer?.includes('resolution=merge-duplicates')?'merge':'';
+    const upsert=resolution&&conflict.length&&conflict.every(c=>columns.includes(c))?` on conflict (${conflict.join(',')}) ${resolution==='ignore'?'do nothing':'do update set '+columns.filter(c=>!conflict.includes(c)).map(c=>c+'=excluded.'+c).join(',')}`:'';
+    const result=await db.query(`insert into ${table}(${columns.join(',')})values(${columns.map((_,i)=>'$'+(i+1)).join(',')})${upsert} returning *`,Object.values(row));rows.push(...result.rows);}catch(error){send(400,{message:error.message,code:error.code});return true;}
    }
   }else if(req.method==='PATCH'){
    const row=JSON.parse(body);const selected=rows.filter(r=>matches(r,url));rows=[];
-   for(const item of selected){const columns=Object.keys(row);const result=await db.query(`update ${table} set ${columns.map((c,i)=>c+'=$'+(i+1)).join(',')} where id=$${columns.length+1} returning *`,[...Object.values(row),item.id]);rows.push(...result.rows);}
+   for(const item of selected){const columns=Object.keys(row);const keys=table==='fan_music_library'?['user_id','kind','item_id']:['id'];const result=await db.query(`update ${table} set ${columns.map((c,i)=>c+'=$'+(i+1)).join(',')} where ${keys.map((key,i)=>key+'=$'+(columns.length+i+1)).join(' and ')} returning *`,[...Object.values(row),...keys.map(key=>item[key])]);rows.push(...result.rows);}
   }else rows=rows.filter(r=>matches(r,url));
   const select=url.searchParams.get('select')||'';
   const profiles=(await db.query('select * from profiles')).rows;const profile=id=>profiles.find(p=>p.id===id)||{full_name:'Fixture member'};
