@@ -15,7 +15,7 @@ function matches(row,url){return [...url.searchParams].every(([key,value])=>{
  if(value.startsWith('eq.'))return String(row[key])===value.slice(3);
  if(value.startsWith('neq.'))return String(row[key])!==value.slice(4);
  if(value.startsWith('in.('))return value.slice(4,-1).split(',').includes(String(row[key]));
- if(value.startsWith('cs.'))return JSON.parse(value.slice(3)).every(x=>row[key]?.includes(x));
+ if(value.startsWith('cs.')){const raw=value.slice(3);const items=raw.startsWith('{')?raw.slice(1,-1).split(',').filter(Boolean).map(x=>x.replace(/^"|"$/g,'')):JSON.parse(raw);return items.every(x=>row[key]?.includes(x));}
  return true;
 });}
 let writes=[];
@@ -85,7 +85,7 @@ try{
  await admin.getByRole('button',{name:'Open account and creative spaces',exact:true}).click();await admin.locator('#fm-account-panel').waitFor();await admin.keyboard.press('Escape');await admin.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await screenshot(admin,'AdministratorsMobile');pass('Platform administrator page usable on mobile');
  // The invitation is seeded only in this isolated fixture; no live invitation/email is created.
  records.project_invitations.push({id:inviteId,project_id:projectId,user_id:userId,role_id:id(9),status:'pending',created_at:new Date().toISOString(),projects:project,roles:{name:'Producer'}});
- await applicant.goto(origin+'/invitations');await applicant.getByRole('button',{name:'Accept invitation',exact:true}).click();await applicant.waitForURL('**/member-dashboard');await applicant.waitForLoadState('networkidle');assert.equal(records.project_invitations[0].status,'accepted');assert.equal(records.project_members[0].user_id,userId);assert.equal(records.member_roles[0].role_id,id(9));pass('Existing project invitation acceptance creates membership and professional assignment');
+ await applicant.goto(origin+'/invitations');await applicant.getByRole('button',{name:'Accept invitation',exact:true}).click();await applicant.waitForURL('**/member-dashboard');await applicant.getByRole('heading',{name:'My tasks & approvals',exact:true}).waitFor();assert.equal(records.project_invitations[0].status,'accepted');assert.equal(records.project_members[0].user_id,userId);assert.equal(records.member_roles[0].role_id,id(9));pass('Existing project invitation acceptance creates membership and professional assignment');
  await applicant.goto(origin+'/projects');await applicant.getByRole('heading',{name:'Private acceptance project',exact:true}).waitFor();await noOverflow(applicant);pass('Invited member can see private project; approved identity alone was insufficient');
  response=await other.request.get(origin+'/api/track-assets/'+assetId+'/download');assert.equal(response.status(),403);pass('Other account remains denied private files after collaborator joins');
  records.project_members.push({id:id(20),user_id:reviewer,project_id:projectId,status:'active',joined_at:'2026-01-01'});records.member_roles.push({project_member_id:id(20),role_id:id(10)});
